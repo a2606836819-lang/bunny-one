@@ -84,6 +84,21 @@ test('static learning-log pages exist and remain non-empty', () => {
   }
 });
 
+test('standalone learning logs use the generated local Tailwind stylesheet', () => {
+  for (const file of ['public/logs/second-curve.html', 'public/logs/web-haptics.html']) {
+    const html = read(file);
+    assert.doesNotMatch(html, /https:\/\/cdn\.tailwindcss\.com/i, `${file} still loads Tailwind from a CDN`);
+    assert.match(html, /<link\s+rel="stylesheet"\s+href="\/styles\/learning-logs\.css"\s*>/i, `${file} is missing the local utility stylesheet`);
+  }
+
+  const cssPath = path.join(dist, 'styles', 'learning-logs.css');
+  assert.ok(fs.statSync(cssPath).size > 0, 'generated learning-log stylesheet missing from production output');
+  const css = fs.readFileSync(cssPath, 'utf8');
+  for (const selector of ['.max-w-\\[800px\\]', '.md\\:pt-48', '.selection\\:bg-\\[\\#1d1d1f\\]', '.space-y-20']) {
+    assert.ok(css.includes(selector), `generated learning-log stylesheet is missing ${selector}`);
+  }
+});
+
 test('inline JavaScript in standalone project and log pages is syntactically valid', () => {
   const files = [
     'public/projects/parametric-calculator.html',

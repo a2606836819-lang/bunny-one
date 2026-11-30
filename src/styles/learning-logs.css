@@ -1,0 +1,5 @@
+/* 为直接从 public/ 提供的两篇独立日志，在构建阶段提取所需 Tailwind 样式。 */
+@import "tailwindcss";
+
+@source "../../public/logs/second-curve.html";
+@source "../../public/logs/web-haptics.html";

@@ -1,5 +1,13 @@
 # 更新日志
 
+## WEB-PERF-002 · 2026-11-30 · 学习日志 Tailwind 样式本地化
+
+- 将 `second-curve.html` 与 `web-haptics.html` 改为加载项目内静态样式，移除两处浏览器运行时 Tailwind CDN 脚本。
+- 使用现有 Tailwind 4 / Vite 插件在构建期间扫描两篇日志的静态类名，并输出共享 `public/styles/learning-logs.css`；Astro 构建会将其复制到生产产物。
+- 保留两篇页面现有 HTML、class、交互和 Google Fonts 引用；本轮没有下载字体或其他资源。
+- 增加静态回归检查，确认 CDN 已移除、两页引用本地 CSS 且生产样式表包含响应式/任意值工具类。
+- `npm test`：14 项通过、0 项失败。没有进行浏览器视觉测试，外部字体可用性及视觉一致性仍待实机检查。
+
 ## WEB-PERF-001 · 2026-11-30 · 外部资源依赖检查
 
 - 盘点首页、KeyGuard 产品页及独立学习日志中的 Google Fonts、cdnjs Font Awesome 与 Tailwind CDN 引用。

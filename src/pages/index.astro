@@ -889,7 +889,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
 (function initExploreButtonSmoke() {
     const button = document.querySelector('#section-home .home-primary-cta');
     const canvas = button?.querySelector('.home-cta-smoke');
-    if (!button || !canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!button || !canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches || window.matchMedia('(max-width: 767px)').matches) return;
 
     const gl = canvas.getContext('webgl', { antialias: true, alpha: false });
     if (!gl) return; // 不支持 WebGL 时保留 CSS 深海青底色和正常按钮功能。

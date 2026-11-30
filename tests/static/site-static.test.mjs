@@ -1,0 +1,154 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const dist = path.join(root, 'dist');
+const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
+
+function outputPathFor(urlPath) {
+  const pathname = decodeURIComponent(urlPath.split(/[?#]/, 1)[0]);
+  if (pathname === '/') return path.join(dist, 'index.html');
+  const candidate = path.join(dist, pathname.replace(/^\/+/, ''));
+  if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) return candidate;
+  if (fs.existsSync(path.join(candidate, 'index.html'))) return path.join(candidate, 'index.html');
+  if (fs.existsSync(`${candidate}.html`)) return `${candidate}.html`;
+  return null;
+}
+
+test('Astro build emits the main routes and 404 document', () => {
+  for (const route of ['/', '/keyguard/', '/keyguard/product/', '/404.html']) {
+    assert.ok(outputPathFor(route), `missing generated route: ${route}`);
+  }
+});
+
+test('absolute internal links and media references resolve in the build', () => {
+  const htmlFiles = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(target);
+      else if (entry.name.endsWith('.html')) htmlFiles.push(target);
+    }
+  };
+  walk(dist);
+
+  const unresolved = [];
+  for (const file of htmlFiles) {
+    const html = fs.readFileSync(file, 'utf8');
+    for (const match of html.matchAll(/\b(?:href|src|poster)=["']([^"']+)["']/gi)) {
+      const value = match[1];
+      if (!value.startsWith('/') || value.startsWith('//')) continue;
+      if (!outputPathFor(value)) unresolved.push(`${path.relative(dist, file)} -> ${value}`);
+    }
+  }
+  assert.deepEqual(unresolved, [], `unresolved internal references:\n${unresolved.join('\n')}`);
+});
+
+test('required public images and site icons exist', () => {
+  for (const relative of [
+    'public/favicon.svg',
+    'public/favicon.ico',
+    'public/images/parametric-calculator-wechat.jpg',
+    'public/images/wechat-bunny1442.png',
+  ]) {
+    assert.ok(fs.statSync(path.join(root, relative)).size > 0, `empty or missing: ${relative}`);
+  }
+});
+
+test('calculator exposes accessible labels and does not disable browser zoom', () => {
+  const html = read('public/projects/parametric-calculator.html');
+  assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1\.0">/);
+  for (const id of ['A', 'G', 'B', 'alpha', 'beta', 'K']) {
+    assert.match(html, new RegExp(`<label for="${id}">`), `label missing for ${id}`);
+  }
+});
+
+test('AI collaboration log retains 8 tools, 48 interactive matrix cells, and a TOC', () => {
+  const html = read('public/logs/ai-collaborative-rd.html');
+  const matrix = html.match(/<table[^>]*id="productMatrix"[\s\S]*?<\/table>/)?.[0];
+  assert.ok(matrix, 'capability matrix not found');
+  assert.equal((matrix.match(/class="capability-dot /g) || []).length, 48);
+  assert.equal((matrix.match(/class="capability-name"/g) || []).length, 8);
+  assert.match(html, /id="tocBtn"/);
+  assert.match(html, /id="tocOverlay"/);
+});
+
+test('static learning-log pages exist and remain non-empty', () => {
+  for (const file of ['public/logs/second-curve.html', 'public/logs/web-haptics.html', 'public/logs/ai-collaborative-rd.html']) {
+    assert.ok(fs.statSync(path.join(root, file)).size > 0, `empty or missing log: ${file}`);
+  }
+});
+
+test('inline JavaScript in standalone project and log pages is syntactically valid', () => {
+  const files = [
+    'public/projects/parametric-calculator.html',
+    'public/logs/second-curve.html',
+    'public/logs/web-haptics.html',
+    'public/logs/ai-collaborative-rd.html',
+  ];
+  for (const file of files) {
+    const html = read(file);
+    const scripts = [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/gi)];
+    for (const [index, match] of scripts.entries()) {
+      const attributes = match[1];
+      const source = match[2].trim();
+      if (!source || /\bsrc\s*=|\btype\s*=\s*["']module["']/i.test(attributes)) continue;
+      assert.doesNotThrow(() => new vm.Script(source, { filename: `${file}#script-${index + 1}` }), `${file} inline script ${index + 1}`);
+    }
+  }
+});
+
+test('asset sizes, duplicate content, and external resource hosts are inventoried', () => {
+  const assets = [];
+  const walk = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(target);
+      else assets.push({ file: path.relative(root, target), bytes: fs.statSync(target).size });
+    }
+  };
+  walk(path.join(root, 'public'));
+  const largest = assets.sort((a, b) => b.bytes - a.bytes).slice(0, 5);
+  assert.ok(largest.length > 0);
+  const duplicateGroups = new Map();
+  for (const asset of assets) {
+    const absolute = path.join(root, asset.file);
+    const digest = createHash('sha256').update(fs.readFileSync(absolute)).digest('hex');
+    const paths = duplicateGroups.get(digest) || [];
+    paths.push(asset.file);
+    duplicateGroups.set(digest, paths);
+  }
+  const duplicates = [...duplicateGroups.values()].filter((paths) => paths.length > 1);
+
+  const externalRefs = [];
+  for (const file of [
+    'src/pages/index.astro',
+    'src/pages/keyguard/product.astro',
+    'public/logs/second-curve.html',
+    'public/logs/web-haptics.html',
+    'public/logs/ai-collaborative-rd.html',
+  ]) {
+    const contents = read(file);
+    for (const tag of contents.matchAll(/<(?:script|link)\b[^>]*>/gi)) {
+      const urlMatch = tag[0].match(/\b(?:src|href)=["'](https?:\/\/[^"']+)["']/i);
+      if (urlMatch) externalRefs.push({ file, host: new URL(urlMatch[1]).host });
+    }
+  }
+  assert.ok(externalRefs.length > 0, 'expected external dependencies to review');
+  const distAssets = [];
+  const walkDist = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) walkDist(target);
+      else distAssets.push({ file: path.relative(dist, target), bytes: fs.statSync(target).size });
+    }
+  };
+  walkDist(dist);
+  const largestBuildFiles = distAssets.sort((a, b) => b.bytes - a.bytes).slice(0, 5);
+  console.log(`Public assets: ${assets.reduce((sum, asset) => sum + asset.bytes, 0)} bytes; top 5: ${JSON.stringify(largest)}; duplicate-content groups: ${JSON.stringify(duplicates)}. Build output: ${distAssets.reduce((sum, asset) => sum + asset.bytes, 0)} bytes; top 5: ${JSON.stringify(largestBuildFiles)}. External script/stylesheet hosts: ${[...new Set(externalRefs.map((x) => x.host))].join(', ')}`);
+});

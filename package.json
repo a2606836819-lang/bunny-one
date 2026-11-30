@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "test": "npm run build && node --test tests/unit/calculator.test.mjs tests/static/site-static.test.mjs",
+    "test:e2e": "playwright test --config=playwright.config.mjs",
     "preview": "astro preview",
     "astro": "astro"
   },

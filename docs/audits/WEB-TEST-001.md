@@ -80,5 +80,5 @@
 ## Git 与剩余建议
 
 - 初始 Git 状态：分支 `main`，相对 `origin/main` ahead 3，工作区干净；本轮不推送、不部署。
-- 本轮改动的 Git commit：待提交后补录。
+- 本轮自动化测试体系 Git commit：`c9c0aacdf495a982b33a671f3dfc623bedc98933`（`test: add website regression suite`）。
 - 后续建议：负责人确认后本地安装 Playwright/Chromium，运行两项目桌面/移动 E2E；任何失败需按根因修复并保持断言标准。当前浏览器依赖接入还需同步评估其锁文件、浏览器存储位置及大陆下载网络条件。

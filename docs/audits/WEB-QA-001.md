@@ -82,7 +82,7 @@
 ## 版本管理与本地预览
 
 - 任务基线：提交 `a8d0413`（WEB-QA-001 之前已存在的移动端布局修正）。
-- WEB-QA-001 独立提交编号：待提交后填写。
+- WEB-QA-001 独立提交编号：`83d02884d6c596b569694e8a899b97e1413ef012`（`fix: complete WEB-QA-001 website checks`）。
 - 分支：`main`；任务前状态为 `main...origin/main [ahead 1]`。只提交本次变更，不推送远端。
 - 本地预览：在项目目录运行 `npm run dev`，打开 `http://localhost:4321/`。
 

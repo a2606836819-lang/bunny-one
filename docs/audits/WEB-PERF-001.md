@@ -64,4 +64,4 @@ Google Fonts 已有系统字体回退，失败时主要影响字体外观。Font
 - 新增 `docs/audits/WEB-PERF-001.md`，更新 `CHANGELOG.md`。
 - 执行 `npm test`：通过。Astro 生产构建成功（4 个路由），Node 测试 13 项通过、0 项失败。该命令运行静态构建及 Node 内置测试，没有启动浏览器或常驻服务。
 - 未安装依赖，未访问外网，未启动浏览器/服务，未进行线上或大陆网络测试；未推送、未部署。
-- 初始 Git 状态：`main...origin/main [ahead 5]`，工作区干净。本轮提交号：提交后记录。
+- 初始 Git 状态：`main...origin/main [ahead 5]`，工作区干净。审计提交：`f4c462b`；本行提交号由后续文档记录提交补充。

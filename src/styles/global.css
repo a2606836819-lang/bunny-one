@@ -514,3 +514,19 @@ body.projects-active { height:100vh; height:100dvh; min-height:0; overflow:hidde
   .home-section-heading { flex-direction:column; gap:.15rem; }
   .home-section-heading > .home-log-link { margin-top:.35rem; font-size:.66rem; }
 }
+
+/* Mobile project reading: keep navigation compact and let the page scroll naturally. */
+@media(max-width:767px) {
+  .mobile-drawer-panel { width:min(68vw,280px); max-width:280px; padding:1.25rem; }
+
+  body.projects-active { height:auto; min-height:100dvh; overflow-x:hidden; overflow-y:auto; }
+  #main-content.projects-active { flex:1 0 auto; width:100%; height:auto; min-height:0; padding:12px; overflow:visible; }
+  #main-content.projects-active > #section-projects:not(.hidden) { height:auto; min-height:0; overflow:visible; }
+  #main-content.projects-active #section-projects:not(.hidden) .project-timeline-layout { flex:0 0 auto; min-height:0; }
+  #main-content.projects-active #section-projects:not(.hidden) .project-timeline-content { flex:1 1 auto; min-height:0; overflow:visible; }
+  #main-content.projects-active #section-projects:not(.hidden) .timeline-project { height:auto; max-height:none; min-height:0; overflow:visible; scroll-behavior:auto; scrollbar-gutter:auto; overscroll-behavior:auto; }
+
+  .mobile-project-directory { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.4rem; margin:0 0 .65rem; }
+  .mobile-project-link { min-width:0; min-height:40px; align-items:center; padding:.45rem .3rem; text-align:center; font-size:.7rem; white-space:nowrap; }
+  .mobile-project-date { display:none !important; }
+}

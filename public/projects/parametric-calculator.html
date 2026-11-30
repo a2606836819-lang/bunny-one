@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f172a">
 <title>Pro 参数计算器</title>
@@ -136,12 +136,12 @@
 
   <div class="card">
     <div class="grid">
-      <div class="input-group"><label>A =</label><input type="number" inputmode="decimal" step="any" id="A" placeholder="0.00"></div>
-      <div class="input-group"><label>G =</label><input type="number" inputmode="decimal" step="any" id="G" placeholder="0.00"></div>
-      <div class="input-group"><label>B =</label><input type="number" inputmode="decimal" step="any" id="B" placeholder="0.00"></div>
-      <div class="input-group"><label>α =</label><input type="number" inputmode="decimal" step="any" id="alpha" placeholder="0.00"></div>
-      <div class="input-group"><label>β =</label><input type="number" inputmode="decimal" step="any" id="beta" placeholder="0.00"></div>
-      <div class="input-group"><label>K =</label><input type="number" inputmode="decimal" step="any" id="K" placeholder="0.00"></div>
+      <div class="input-group"><label for="A">A =</label><input type="number" inputmode="decimal" step="any" id="A" placeholder="0.00"></div>
+      <div class="input-group"><label for="G">G =</label><input type="number" inputmode="decimal" step="any" id="G" placeholder="0.00"></div>
+      <div class="input-group"><label for="B">B =</label><input type="number" inputmode="decimal" step="any" id="B" placeholder="0.00"></div>
+      <div class="input-group"><label for="alpha">α =</label><input type="number" inputmode="decimal" step="any" id="alpha" placeholder="0.00"></div>
+      <div class="input-group"><label for="beta">β =</label><input type="number" inputmode="decimal" step="any" id="beta" placeholder="0.00"></div>
+      <div class="input-group"><label for="K">K =</label><input type="number" inputmode="decimal" step="any" id="K" placeholder="0.00"></div>
     </div>
     <button class="btn-calc" id="calcBtn">开始计算</button>
   </div>
@@ -175,8 +175,18 @@
 
   // 获取本地记录
   function getHistory() {
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } 
+    try {
+      const entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      return Array.isArray(entries)
+        ? entries.filter(item => item && (typeof item.C === 'string' || typeof item.C === 'number') && typeof item.time === 'string').slice(0, 20)
+        : [];
+    }
     catch { return []; }
+  }
+
+  // 历史数据来自本地存储，仍按文本转义，避免被篡改的记录注入 HTML。
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   }
 
   // 渲染列表
@@ -190,8 +200,8 @@
     listEl.innerHTML = list.map(item => `
       <div class="history-item">
         <div>
-          <div class="val">C = ${item.C}</div>
-          <div class="time">${item.time}</div>
+          <div class="val">C = ${escapeHtml(item.C)}</div>
+          <div class="time">${escapeHtml(item.time)}</div>
         </div>
       </div>
     `).join('');
@@ -225,7 +235,7 @@
     history.unshift({ time, C: resultStr });
     
     if (history.length > 20) history.pop(); // 限制20条
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); } catch { /* 存储不可用时仍显示本次计算结果 */ }
     
     renderHistory();
   });
@@ -233,7 +243,7 @@
   // 清空记录
   document.getElementById('clearBtn').addEventListener('click', () => {
     if (confirm('确定要清空所有历史记录吗？')) {
-      localStorage.removeItem(STORAGE_KEY);
+      try { localStorage.removeItem(STORAGE_KEY); } catch { /* 存储不可用时继续清空当前显示 */ }
       renderHistory();
       document.getElementById('resultBox').classList.remove('show');
     }

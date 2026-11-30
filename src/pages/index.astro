@@ -8,7 +8,14 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#F7F8FA">
+    <meta name="description" content="北辰实验室是孙国钦的个人项目与技术实践空间，记录 KeyGuard、参数计算器及持续学习中的真实探索。">
     <title>北辰实验室 — NORTHSTAR LAB | 孙国钦的个人空间</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="alternate icon" href="/favicon.ico">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="北辰实验室 — NORTHSTAR LAB">
+    <meta property="og:description" content="记录真实项目、技术实践与持续学习。">
 
     <!-- Font Awesome 图标库 (使用 cdnjs 静态资源) -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
@@ -17,37 +24,6 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Inter:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap" rel="stylesheet">
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"Noto Sans SC"', 'Inter', 'sans-serif'],
-                        handwriting: ['Caveat', 'cursive'],
-                    },
-                    colors: {
-                        lab: {
-                            bg: '#F7F8FA',
-                            card: '#FFFFFF',
-                            text: '#1A1D20',
-                            muted: '#64748B',
-                            subtle: '#94A3B8',
-                            border: '#E2E8F0',
-                            navy: '#1A2B4C',
-                            navyHover: '#0F172A',
-                            accent: '#2563EB',
-                            pill: '#EEF2F6',
-                        }
-                    },
-                    boxShadow: {
-                        'subtle': '0 1px 3px 0 rgba(0, 0, 0, 0.02), 0 1px 2px 0 rgba(0, 0, 0, 0.04)',
-                        'hover-card': '0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04)',
-                    }
-                }
-            }
-        }
-    </script>
 
     <style>
         /* Custom scrollbar */
@@ -91,13 +67,13 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
                 <span class="text-[9px] font-semibold tracking-widest text-lab-subtle uppercase">NORTHSTAR LAB</span>
             </div>
         </div>
-        <button id="mobile-menu-btn" class="p-2 text-lab-text focus:outline-none" aria-label="Toggle Navigation">
+        <button id="mobile-menu-btn" type="button" class="p-2 text-lab-text focus:outline-none" aria-label="打开导航菜单" aria-controls="mobile-drawer" aria-expanded="false">
             <i class="fa-solid fa-bars text-xl"></i>
         </button>
     </header>
 
     <!-- Mobile Drawer Navigation -->
-    <div id="mobile-drawer" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300 md:hidden">
+    <div id="mobile-drawer" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300 md:hidden" role="dialog" aria-modal="true" aria-label="网站导航">
         <div id="mobile-drawer-content" class="mobile-drawer-panel bg-white h-full flex flex-col justify-between transform -translate-x-full transition-transform duration-300">
             <div>
                 <div class="flex items-center justify-between pb-6 border-b border-lab-border">
@@ -199,9 +175,6 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
                 <a href="mailto:contact@northstarlab.com" class="hover:text-lab-text transition-colors" title="Email">
                     <i class="fa-regular fa-envelope"></i>
                 </a>
-                <a href="javascript:void(0)" onclick="alert('RSS Feed: https://northstarlab.io/rss.xml')" class="hover:text-lab-text transition-colors" title="RSS Feed">
-                    <i class="fa-solid fa-rss"></i>
-                </a>
             </div>
         </div>
         </div>
@@ -226,7 +199,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
         <section id="section-home" class="spa-section home-page animate-fadeIn home-motion-pending">
         <button id="version-history-trigger" type="button" onclick="openVersionHistory()" aria-haspopup="dialog" aria-controls="version-history-modal" class="version-trigger shimmer-pill absolute top-6 right-6 md:top-10 md:right-12 inline-flex items-center gap-2 rounded-full border border-lab-border bg-white/80 px-3.5 py-2 text-[11px] font-mono tracking-wide text-lab-muted shadow-sm backdrop-blur-sm">
             <span class="version-indicator" aria-hidden="true"></span>
-            <span>v1.0.9</span>
+            <span>v1.0.10</span>
             <span class="version-trigger-label">更新记录 <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[9px]"></i></span>
         </button>
             <div class="home-hero">
@@ -657,7 +630,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
                 <button type="button" onclick="closeVersionHistory()" aria-label="关闭更新记录" class="version-close w-10 h-10 shrink-0 rounded-full border border-lab-border text-lab-muted hover:text-lab-text"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <ol class="version-list mt-6">
-                <li class="version-entry is-current"><div class="version-entry-head"><span class="version-number">v1.0.9</span><span class="version-date">2026.11.26 · 当前版本</span></div><h3>参数计算器小程序入口完善</h3><ul><li>项目介绍页新增正式微信小程序码、扫码说明和小程序码保存入口。</li><li>参数计算器状态统一更新为“已上线”，移除体验链接待补充文案。</li><li>保留网页版计算器及全部功能，继续提供网页版与微信小程序两种使用方式。</li><li>修复网页版计算器窄屏输入网格的横向溢出，计算逻辑与历史记录保持不变。</li><li>本轮未正式部署。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.8</span><span class="version-date">2026.11.25</span></div><h3>新增 AI 协同研发专题日志</h3><ul><li>将《一个人的研发部门》整合至学习日志，保留原始封面、轨道动画、主要配色与交互。</li><li>增加能力定位矩阵、KeyGuard 独立只读审查发现、个人总结及制作名单。</li><li>对模型与公开评测来源进行复核；无法确认的 LMArena 快照数据明确标注待核实。</li><li>补充本次任务的等待时间与信息漂移复盘，标明尚未自动化的部分。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.7</span><span class="version-date">2026.11.24</span></div><h3>KeyGuard 产品信息与授权说明补全</h3><ul><li>补充 ZIP 计划分发形式、版本、开发者和兼容性说明，不展示未确认的安装包参数或下载地址。</li><li>补充 3 天试用、永久个人授权、多设备不限、不绑定设备及微信购买咨询说明。</li><li>完善退款 FAQ、隐私政策、用户协议和完整《KeyGuard 使用说明与免责声明》。</li><li>清理没有实际服务支撑的激活码找回提示；未接入支付、订单和在线发码服务不作已上线展示。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.6</span><span class="version-date">2026.11.24</span></div><h3>KeyGuard 项目展示与页面完善</h3><ul><li>首页恢复“探索我的项目”入口，KeyGuard 作为重点项目。</li><li>项目库保留 KeyGuard、北辰实验室与参数计算器。</li><li>KeyGuard 页面补充真实程序截图、客服二维码和使用说明原文。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.5</span><span class="version-date">2026.11.13</span></div><h3>项目分类与个人经历梳理</h3><ul><li>项目按已完成、进行中和探索构想标注，并展示各阶段数量。</li><li>学习日志增加人生思考、技术复盘、项目记录分类标签和筛选。</li><li>首页增加“寻找我的第二曲线”日志入口；关于我新增经历脉络与能力工具区域。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.4</span><span class="version-date">2026.11.10</span></div><h3>新增两篇个人学习日志</h3><ul><li>加入关于个人成长与寻找“第二曲线”的认知日志。</li><li>加入从工业设计视角探讨 Web 界面触觉感的文章，并保留全文阅读入口。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.3</span><span class="version-date">2026.11.10</span></div><h3>参数计算器项目展示</h3><ul><li>参数计算器调整至北辰实验室之后，完整项目详情加入可直接体验的网页版。</li><li>小程序版保留展示卡片，等待补充体验链接；删除首页截图中的重复入口。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.2</span><span class="version-date">2026.11.09</span></div><h3>项目部署架构复盘</h3><ul><li>在北辰实验室项目详情中新增基础设施选型与部署架构演进章节。</li><li>补充从早期海外托管到国产静态托管及 CI/CD 发布链路的复盘。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.1</span><span class="version-date">2026.11.09</span></div><h3>首页个人介绍轮换</h3><ul><li>将首页介绍改为“你好，我是孙国钦”，并轮换展示四种自我描述。</li><li>参考玻璃胶囊样式，放大描述文字并加入柔和的模糊淡入淡出动效。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.0</span><span class="version-date">2026.11.09</span></div><h3>首页视觉重设计</h3><ul><li>按首页设计图重做沉浸式山海 Hero、精选项目展示、技术探索与关于我横幅。</li><li>复用本地背景与山景素材，保留现有栏目导航和首页入口交互。</li></ul></li>
+                <li class="version-entry is-current"><div class="version-entry-head"><span class="version-number">v1.0.10</span><span class="version-date">2026.11.26 · 当前版本</span></div><h3>KeyGuard 图标与授权文案修正</h3><ul><li>KeyGuard 产品详情页顶部及页脚图标替换为软件正式使用的原始图标。</li><li>将“离线验证”明确为“本地授权验证”，说明激活时无需连接授权服务器，也无需断开网络。</li><li>同步更新 KeyGuard 项目开发故事中的授权机制描述；本轮未正式部署。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.9</span><span class="version-date">2026.11.26</span></div><h3>参数计算器小程序入口完善</h3><ul><li>项目介绍页新增正式微信小程序码、扫码说明和小程序码保存入口。</li><li>参数计算器状态统一更新为“已上线”，移除体验链接待补充文案。</li><li>保留网页版计算器及全部功能，继续提供网页版与微信小程序两种使用方式。</li><li>修复网页版计算器窄屏输入网格的横向溢出，计算逻辑与历史记录保持不变。</li><li>本轮未正式部署。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.8</span><span class="version-date">2026.11.25</span></div><h3>新增 AI 协同研发专题日志</h3><ul><li>将《一个人的研发部门》整合至学习日志，保留原始封面、轨道动画、主要配色与交互。</li><li>增加能力定位矩阵、KeyGuard 独立只读审查发现、个人总结及制作名单。</li><li>对模型与公开评测来源进行复核；无法确认的 LMArena 快照数据明确标注待核实。</li><li>补充本次任务的等待时间与信息漂移复盘，标明尚未自动化的部分。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.7</span><span class="version-date">2026.11.24</span></div><h3>KeyGuard 产品信息与授权说明补全</h3><ul><li>补充 ZIP 计划分发形式、版本、开发者和兼容性说明，不展示未确认的安装包参数或下载地址。</li><li>补充 3 天试用、永久个人授权、多设备不限、不绑定设备及微信购买咨询说明。</li><li>完善退款 FAQ、隐私政策、用户协议和完整《KeyGuard 使用说明与免责声明》。</li><li>清理没有实际服务支撑的激活码找回提示；未接入支付、订单和在线发码服务不作已上线展示。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.6</span><span class="version-date">2026.11.24</span></div><h3>KeyGuard 项目展示与页面完善</h3><ul><li>首页恢复“探索我的项目”入口，KeyGuard 作为重点项目。</li><li>项目库保留 KeyGuard、北辰实验室与参数计算器。</li><li>KeyGuard 页面补充真实程序截图、客服二维码和使用说明原文。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.5</span><span class="version-date">2026.11.13</span></div><h3>项目分类与个人经历梳理</h3><ul><li>项目按已完成、进行中和探索构想标注，并展示各阶段数量。</li><li>学习日志增加人生思考、技术复盘、项目记录分类标签和筛选。</li><li>首页增加“寻找我的第二曲线”日志入口；关于我新增经历脉络与能力工具区域。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.4</span><span class="version-date">2026.11.10</span></div><h3>新增两篇个人学习日志</h3><ul><li>加入关于个人成长与寻找“第二曲线”的认知日志。</li><li>加入从工业设计视角探讨 Web 界面触觉感的文章，并保留全文阅读入口。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.3</span><span class="version-date">2026.11.10</span></div><h3>参数计算器项目展示</h3><ul><li>参数计算器调整至北辰实验室之后，完整项目详情加入可直接体验的网页版。</li><li>小程序版保留展示卡片，等待补充体验链接；删除首页截图中的重复入口。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.2</span><span class="version-date">2026.11.09</span></div><h3>项目部署架构复盘</h3><ul><li>在北辰实验室项目详情中新增基础设施选型与部署架构演进章节。</li><li>补充从早期海外托管到国产静态托管及 CI/CD 发布链路的复盘。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.1</span><span class="version-date">2026.11.09</span></div><h3>首页个人介绍轮换</h3><ul><li>将首页介绍改为“你好，我是孙国钦”，并轮换展示四种自我描述。</li><li>参考玻璃胶囊样式，放大描述文字并加入柔和的模糊淡入淡出动效。</li></ul></li><li class="version-entry"><div class="version-entry-head"><span class="version-number">v1.0.0</span><span class="version-date">2026.11.09</span></div><h3>首页视觉重设计</h3><ul><li>按首页设计图重做沉浸式山海 Hero、精选项目展示、技术探索与关于我横幅。</li><li>复用本地背景与山景素材，保留现有栏目导航和首页入口交互。</li></ul></li>
                 <li class="version-entry"><div class="version-entry-head"><span class="version-number">v0.9.1</span><span class="version-date">2026.11.09</span></div><h3>移动端项目目录</h3><ul><li>手机端新增四个项目的紧凑切换入口，选中后直接展示对应详情。</li><li>手机和桌面项目目录共享同一选中状态。</li></ul></li>
                 <li class="version-entry"><div class="version-entry-head"><span class="version-number">v0.9.0</span><span class="version-date">2026.11.05</span></div><h3>项目页精简</h3><ul><li>移除项目页的标题说明区和移动端当前项目选择条，让项目详情直接进入视野。</li></ul></li>
                 <li class="version-entry"><div class="version-entry-head"><span class="version-number">v0.8.0</span><span class="version-date">2026.11.05</span></div><h3>项目详情与目录细节</h3><ul><li>将独立制作的北辰实验室项目介绍整合为完整项目详情。</li><li>收拢主目录时让品牌图标居中，并固定导航纵向坐标。</li><li>未选中的二级项目隐藏日期，突出当前选择。</li></ul></li>
@@ -1301,6 +1274,8 @@ function switchTab(tabId) {
         if(mobileMenuBtn) {
             mobileMenuBtn.addEventListener('click', () => {
                 mobileDrawer.classList.remove('hidden');
+                mobileMenuBtn.setAttribute('aria-expanded', 'true');
+                mobileMenuBtn.setAttribute('aria-label', '关闭导航菜单');
                 setTimeout(() => {
                     mobileDrawer.classList.remove('opacity-0');
                     mobileDrawerContent.classList.remove('-translate-x-full');
@@ -1312,6 +1287,8 @@ function switchTab(tabId) {
             if(mobileDrawerContent) {
                 mobileDrawerContent.classList.add('-translate-x-full');
                 mobileDrawer.classList.add('opacity-0');
+                mobileMenuBtn?.setAttribute('aria-expanded', 'false');
+                mobileMenuBtn?.setAttribute('aria-label', '打开导航菜单');
                 setTimeout(() => {
                     mobileDrawer.classList.add('hidden');
                 }, 300);
@@ -1319,6 +1296,8 @@ function switchTab(tabId) {
         }
 
         if(mobileDrawerClose) mobileDrawerClose.addEventListener('click', closeMobileDrawer);
+        mobileDrawer?.addEventListener('click', event => { if (event.target === mobileDrawer) closeMobileDrawer(); });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape' && !mobileDrawer?.classList.contains('hidden')) closeMobileDrawer(); });
 
         window.onload = function() {
             document.body.classList.add('motion-ready');

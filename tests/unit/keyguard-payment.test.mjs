@@ -3,14 +3,25 @@ import assert from 'node:assert/strict';
 import { createPaymentApiAdapter } from '../../src/lib/keyguard-payment/api-adapter.mjs';
 import {
   PAYMENT_STATES,
+  autoPollingRemainingMs,
   canCreatePaymentOrder,
+  classifyTestOrderStatus,
   clearDevPaymentSession,
+  clearTestOrderSession,
   createSingleFlightPoller,
   restoreDevPaymentSession,
+  restoreTestOrderSession,
   saveDevPaymentSession,
+  saveTestOrderSession,
   transitionPaymentState,
 } from '../../src/lib/keyguard-payment/payment-flow.mjs';
 import { createDevMockPaymentAdapter } from '../../src/lib/keyguard-payment/dev-mock-adapter.mjs';
+import {
+  TEST_ORDER_AMOUNT_FEN,
+  TEST_ORDER_SESSION_KEY,
+  isExpectedTestMode,
+} from '../../src/lib/keyguard-payment/payment-config.mjs';
+import { WebTestApiError, createWebTestPaymentAdapter } from '../../src/lib/keyguard-payment/web-test-adapter.mjs';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -18,7 +29,35 @@ function memoryStorage(initial = {}) {
     getItem(key) { return data.get(key) ?? null; },
     setItem(key, value) { data.set(key, String(value)); },
     removeItem(key) { data.delete(key); },
+    raw(key) { return data.get(key); },
   };
+}
+
+function jsonResponse(body, { ok = true, status = 200 } = {}) {
+  return { ok, status, text: async () => JSON.stringify(body) };
+}
+
+function webTestOrder(overrides = {}) {
+  return {
+    orderId: 'order-100',
+    token: 'query-token-100',
+    qrCode: 'data:image/png;base64,AAAA',
+    status: 'PENDING',
+    signatureVerified: true,
+    amountFen: TEST_ORDER_AMOUNT_FEN,
+    mode: 'web-test',
+    ...overrides,
+  };
+}
+
+function fakeFetch(handler) {
+  const calls = [];
+  const fn = async (url, options = {}) => {
+    calls.push({ url, options });
+    return handler(url, options);
+  };
+  fn.calls = calls;
+  return fn;
 }
 
 test('production adapter stays offline and reports payment unavailable', async () => {
@@ -142,4 +181,207 @@ test('refresh restoration is mock-only, session-scoped, validated and expiry-awa
   assert.equal(restoreDevPaymentSession(memoryStorage({ 'keyguard.checkout.mock.v1': '{broken' })), null);
   clearDevPaymentSession(storage);
   assert.equal(restoreDevPaymentSession(storage), null);
+});
+
+test('web test adapter creates one 0.01 order at the explicitly selected endpoint', async () => {
+  const fetchFn = fakeFetch(() => jsonResponse(webTestOrder()));
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  const result = await adapter.createOrder({ passphrase: '  test-key-value  ', endpointId: 'primary' });
+
+  assert.equal(fetchFn.calls.length, 1);
+  const [{ url, options }] = fetchFn.calls;
+  assert.equal(url, 'https://bunny-10e3q3nv.maozi.io/api/web/create-order');
+  assert.equal(options.method, 'POST');
+  assert.equal(options.headers['Content-Type'], 'application/json');
+  assert.equal(options.headers.Authorization, 'Bearer test-key-value');
+  assert.equal(options.body, '{}');
+  assert.equal(options.cache, 'no-store');
+  assert.equal(options.credentials, 'omit');
+  assert.equal(options.redirect, 'error');
+  assert.deepEqual(result, {
+    orderId: 'order-100',
+    token: 'query-token-100',
+    qrCode: 'data:image/png;base64,AAAA',
+    status: 'PENDING',
+    signatureVerified: true,
+    amountFen: 1,
+    mode: 'web-test',
+    endpointId: 'primary',
+  });
+});
+
+test('web test adapter uses the backup endpoint without fallback or retry', async () => {
+  const fetchFn = fakeFetch(() => { throw new Error('offline'); });
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  await assert.rejects(
+    adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'backup' }),
+    (error) => error instanceof WebTestApiError && error.code === 'CREATE_UNCERTAIN',
+  );
+  assert.equal(fetchFn.calls.length, 1);
+  assert.equal(fetchFn.calls[0].url, 'https://keyguard-pay-test.a2606836819.workers.dev/api/web/create-order');
+});
+
+test('web test adapter rejects wrong amount, live mode, missing signature, and unsafe QR values', async () => {
+  const invalidOrders = [
+    { amountFen: 2 },
+    { mode: 'live' },
+    { signatureVerified: false },
+    { qrCode: 'javascript:alert(1)' },
+    { token: '' },
+  ];
+  for (const overrides of invalidOrders) {
+    const fetchFn = fakeFetch(() => jsonResponse(webTestOrder(overrides)));
+    const adapter = createWebTestPaymentAdapter({ fetchFn });
+    await assert.rejects(
+      adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      (error) => error.code === 'INVALID_TEST_RESPONSE'
+        && error.orderId === 'order-100'
+        && error.token === (overrides.token === '' ? '' : 'query-token-100'),
+    );
+  }
+  for (const mode of ['test', 'TEST', 'web-test', 'sandbox']) {
+    assert.equal(isExpectedTestMode(mode), true, `${mode} should be accepted as test mode`);
+  }
+  for (const mode of ['live', 'prod', 'production', 'production-test', '', null]) {
+    assert.equal(isExpectedTestMode(mode), false, `${mode} should not be accepted as test mode`);
+  }
+});
+
+test('web test adapter preserves order credentials from CREATE_UNCERTAIN', async () => {
+  const fetchFn = fakeFetch(() => jsonResponse({
+    error: 'CREATE_UNCERTAIN',
+    orderId: 'order-uncertain',
+    token: 'token-uncertain',
+  }, { ok: false, status: 409 }));
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  await assert.rejects(
+    adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+    (error) => error.code === 'CREATE_UNCERTAIN'
+      && error.orderId === 'order-uncertain' && error.token === 'token-uncertain',
+  );
+  assert.equal(fetchFn.calls.length, 1);
+});
+
+test('web test adapter rejects invalid local access input without sending a request', async () => {
+  const fetchFn = fakeFetch(() => jsonResponse(webTestOrder()));
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  await assert.rejects(adapter.createOrder({ passphrase: '', endpointId: 'primary' }), /MISSING_TEST_KEY/);
+  await assert.rejects(adapter.createOrder({ passphrase: 'line\nbreak', endpointId: 'primary' }), /MISSING_TEST_KEY/);
+  await assert.rejects(adapter.createOrder({ passphrase: 'test-key', endpointId: 'unknown' }), /NOT_CONFIGURED/);
+  assert.equal(fetchFn.calls.length, 0);
+});
+
+test('web test order query sends no access key and validates the original order', async () => {
+  const fetchFn = fakeFetch(() => jsonResponse({
+    orderId: 'order-100',
+    status: 'PAID',
+    mode: 'web-test',
+    licenseCode: '',
+    source: 'test-delivery',
+  }));
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  const result = await adapter.getOrderStatus({
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'backup',
+  });
+
+  assert.equal(fetchFn.calls.length, 1);
+  const [{ url, options }] = fetchFn.calls;
+  assert.equal(url, 'https://keyguard-pay-test.a2606836819.workers.dev/api/web/order');
+  assert.equal(options.headers.Authorization, undefined);
+  assert.deepEqual(JSON.parse(options.body), { orderId: 'order-100', token: 'query-token-100' });
+  assert.deepEqual(result, {
+    orderId: 'order-100',
+    status: 'PAID',
+    mode: 'web-test',
+    licenseCode: '',
+    source: 'test-delivery',
+  });
+
+  const wrongOrderFetch = fakeFetch(() => jsonResponse({
+    orderId: 'another-order',
+    status: 'PAID',
+    mode: 'web-test',
+    licenseCode: '',
+  }));
+  const wrongOrderAdapter = createWebTestPaymentAdapter({ fetchFn: wrongOrderFetch });
+  await assert.rejects(wrongOrderAdapter.getOrderStatus({
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'backup',
+  }), /INVALID_ORDER_RESPONSE/);
+});
+
+test('test order session stores only order, token, endpoint and timestamps', () => {
+  const storage = memoryStorage();
+  const session = {
+    kind: 'web-test',
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'primary',
+    createdAt: 1000,
+    reviewRequired: true,
+    passphrase: 'must-not-be-saved',
+    licenseCode: 'must-not-be-saved',
+  };
+  assert.equal(saveTestOrderSession(storage, session), true);
+  const raw = storage.raw(TEST_ORDER_SESSION_KEY);
+  assert.doesNotMatch(raw, /must-not-be-saved|Bearer|passphrase|licenseCode/i);
+  assert.deepEqual(JSON.parse(raw), {
+    schema: 1,
+    kind: 'web-test',
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'primary',
+    createdAt: 1000,
+    reviewRequired: true,
+  });
+  assert.deepEqual(restoreTestOrderSession(storage), {
+    schema: 1,
+    kind: 'web-test',
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'primary',
+    createdAt: 1000,
+    reviewRequired: true,
+  });
+  assert.equal(saveTestOrderSession(storage, { ...session, endpointId: 'arbitrary.example' }), false);
+  assert.equal(saveTestOrderSession(storage, { ...session, token: '' }), false);
+  clearTestOrderSession(storage);
+  assert.equal(restoreTestOrderSession(storage), null);
+});
+
+test('test order status classification and five-minute polling window are explicit', () => {
+  assert.equal(classifyTestOrderStatus('PAID', ''), 'paid-pending');
+  assert.equal(classifyTestOrderStatus('DELIVERED', 'KG1.test.code'), 'delivered');
+  assert.equal(classifyTestOrderStatus('DELIVERED', ''), 'paid-pending');
+  for (const status of ['EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED']) {
+    assert.equal(classifyTestOrderStatus(status, ''), 'expired');
+  }
+  assert.equal(classifyTestOrderStatus('PENDING', ''), 'pending');
+  assert.equal(autoPollingRemainingMs(1000, 2000, 5000), 4000);
+  assert.equal(autoPollingRemainingMs(1000, 6000, 5000), 0);
+  assert.equal(autoPollingRemainingMs(1000, 7000, 5000), 0);
+});
+
+test('manual order query works after automatic polling is stopped', async () => {
+  let calls = 0;
+  const poller = createSingleFlightPoller(async () => { calls += 1; }, {
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+  });
+  assert.equal(await poller.pollNow(), true);
+  poller.start();
+  assert.equal(await poller.pollNow(), true);
+  poller.stop();
+  assert.equal(await poller.pollNow(), true);
+  assert.equal(calls, 3);
+});
+
+test('new real-test transitions preserve confirmation before delivery', () => {
+  assert.equal(transitionPaymentState(PAYMENT_STATES.CREATING, PAYMENT_STATES.CONFIRMING), PAYMENT_STATES.CONFIRMING);
+  assert.equal(transitionPaymentState(PAYMENT_STATES.QR, PAYMENT_STATES.PAID_PENDING_DELIVERY), PAYMENT_STATES.PAID_PENDING_DELIVERY);
+  assert.equal(transitionPaymentState(PAYMENT_STATES.PAID_PENDING_DELIVERY, PAYMENT_STATES.EXPIRED), PAYMENT_STATES.EXPIRED);
+  assert.throws(() => transitionPaymentState(PAYMENT_STATES.QR, PAYMENT_STATES.DELIVERED), /Invalid payment transition/);
 });

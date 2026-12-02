@@ -1,40 +1,101 @@
-> **KG-WEB-001 更新（2026-12-02）**：下方“集成前页面行为”为历史记录；当前状态以本节和 KG-WEB-001 报告为准。接口字段仍未冻结，本轮没有访问真实 Worker、创建订单、定义正式请求字段或触碰支付系统。
+# KeyGuard 商业支付接口说明
 
-## 当前前端边界
+> **当前状态（2026-12-02，KG-WEB-003）**：网站前端已按 Northstar Pay V0.4.0 网站测试接口完成集成与离线自动化测试。正式在线支付仍未开放；本轮未访问真实接口、未创建真实订单、未部署、未执行真实付款验收。后端 Worker、D1、虎皮椒、CORS 与来源校验均未修改。
 
-- 现有 KeyGuard 产品页购买入口共用一个弹窗；正式构建只提示在线支付尚未接入，并保留微信购买入口。
-- 默认支付适配器仅返回 `unavailable`，不使用 `fetch`，不发起网络请求，也不生成订单。
-- 本地开发时只有显式加 `?kg-payment-mock=1` 才会动态加载开发 Mock。流程涵盖创建中、模拟付款等待、确认中、模拟付款待交付、模拟交付、过期、网络异常和交付失败。
-- Mock 使用醒目标注的不可付款占位框，不生成真实二维码。模拟授权字符串以 `KG-MOCK-` 开头，明确无效；生产构建检查确保 Mock 控件、标识和代码均未输出。
-- Mock 刷新恢复仅使用当前标签页 `sessionStorage` 保存模拟订单状态，不保存授权码；重复创建返回同一模拟订单。关闭弹窗会停止轮询，状态异常后不会直接重开付款流程。
-- 已加入单定时器 single-flight 轮询和内部状态转换守卫。付款与交付异常会停止轮询，并提示用户联系微信核实，避免再次付款。
-- 因接口返回字段及真实订单身份核验未冻结，生产弹窗不会尝试付款；正式接入等待支付项目交付接口契约后另行实施。
-# KeyGuard 商业接口预留说明（未实现）
+## 当前接口契约
 
-本文记录网站前端与商业服务的接口边界。本次只加入生产环境不可用时的明确提示，以及开发环境隔离的本地 Mock；没有 API 服务、订单存储、真实支付接入、回调处理或真实激活码签发。生产静态页面不会展示模拟支付结果。
+### 创建测试订单
 
-## 集成前页面行为（历史记录）
+```text
+POST /api/web/create-order
+Content-Type: application/json
+Authorization: Bearer <WEB_TEST_KEY>
+Body: {}
+```
 
-- 集成前页面展示 ¥6.8，一次性购买、永久授权；购买咨询通过真实微信号 bunny1442 和随页面提供的真实二维码承接。
-- 集成前不发送订单请求、不显示二维码支付流程、不生成订单号、不展示支付成功页面，也不生成 DEMO 激活码。
-- 页面展示用户提供的真实软件截图、微信二维码，以及从免责声明 DOCX 原文整理的完整使用说明。
-- 正式 ZIP 客户端尚未确定；不提供下载链接、大小或 SHA256，也不把管理员激活码工具作为客户端。
+响应字段：`orderId`、`token`、`qrCode`、`status`、`signatureVerified`、`amountFen`、`mode`。
 
-## 未来接口候选
+前端接受条件：
 
-| 方法 | 路径 | 预期职责（待后端方案确认） |
+- `orderId`、`token` 为非空字符串；
+- `qrCode` 为 `data:image/...` 或 HTTPS 图片地址；
+- `status` 非空；
+- `amountFen === 1`；
+- `mode` 为测试模式，包含 `test`/`sandbox`，且不包含 `live`/`prod`/`production`；
+- `signatureVerified === true`。
+
+### 查询测试订单
+
+```text
+POST /api/web/order
+Content-Type: application/json
+Body: {"orderId":"<orderId>","token":"<token>"}
+```
+
+查询不发送 `WEB_TEST_KEY`，也不发送 `Authorization`。响应字段：`orderId`、`status`、`mode`、`licenseCode`、`source`；前端要求返回的 `orderId` 与请求一致，且必须为测试模式。
+
+### 固定入口
+
+| ID | 地址 |
+|---|---|
+| `primary` | `https://bunny-10e3q3nv.maozi.io` |
+| `backup` | `https://keyguard-pay-test.a2606836819.workers.dev` |
+
+入口由负责人显式选择；创建失败后前端不自动切换入口、不自动重试。当前允许来源为 `https://bunny-10e3q3nv.maozi.io` 和 `https://bunny-one-by-one.vercel.app`；`localhost` 不在白名单内，因此本地只能预览界面和离线流程。
+
+## 三种运行模式
+
+| 模式 | 进入方式 | 行为 |
 |---|---|---|
-| POST | `/api/v1/keyguard/orders` | 创建待支付订单，服务端返回订单编号及支付信息 |
+| 普通产品模式 | 正常访问产品页 | 显示 ¥6.80 正式售价和“在线支付尚未接入”，不发送支付请求 |
+| 开发 Mock | 开发环境加 `?kg-payment-mock=1` | 本地模拟交互，不产生真实订单，生产构建不包含 Mock 数据 |
+| 真实支付联调 | 显式加 `?kg-payment-test=1`，或恢复当前标签页已有测试订单 | 0.01 元真实微信测试交易，交付模拟授权码；必须输入临时口令才能新建订单 |
+
+真实联调不是默认模式。普通访客不会看到可用的联调流程。
+
+## 客户端安全边界
+
+- `WEB_TEST_KEY` 只作为创建请求的 Bearer 口令，仅存在于当前页面内存；不写入源码、环境变量、LocalStorage、sessionStorage、URL、日志或构建产物。
+- 口令输入使用遮蔽框，提交后立即清空；刷新恢复不需要口令，但新建订单必须重新输入。
+- 测试订单的 `sessionStorage` 仅保存订单号、查询 token、入口 ID、创建时间和异常复核标记，不保存口令或授权码。
+- 自动查询每 3 秒一次，single-flight，自动窗口最长 5 分钟；超时只暂停自动查询，允许手动继续查询原订单。
+- 网络错误、查询超时、付款确认延迟或 `CREATE_UNCERTAIN` 均不得触发自动重新下单；有订单号与 token 时保留并查询原订单，缺少凭证时提示联系负责人。
+- 授权码仅在 `DELIVERED` 且非空时展示，并明确标记为“测试交付 · 非正式授权”。
+- 关闭弹窗、页面切换和刷新均会停止轮询；刷新后通过已保存的订单凭证恢复查询。
+
+## 前端文件
+
+- `src/lib/keyguard-payment/payment-config.mjs`：入口白名单、金额、轮询参数、错误文案。
+- `src/lib/keyguard-payment/web-test-adapter.mjs`：V0.4.0 创建/查询请求与响应校验。
+- `src/lib/keyguard-payment/payment-flow.mjs`：状态机、轮询、会话恢复、状态分类。
+- `src/components/KeyGuardPaymentModal.astro`：三模式界面与轮询生命周期。
+- `src/lib/keyguard-payment/api-adapter.mjs`：KG-WEB-001 默认离线适配边界；保留，但弹窗的普通模式不再调用它。
+
+详细交付记录见 `docs/commerce/KG-WEB-003.md`。
+
+## 历史候选接口（KG-WEB-001 之前）
+
+以下路径仅为早期规划记录，不是当前 V0.4.0 契约：
+
+| 方法 | 路径 | 早期预期职责 |
+|---|---|---|
+| POST | `/api/v1/keyguard/orders` | 创建待支付订单 |
 | GET | `/api/v1/keyguard/orders/{orderId}/status` | 查询订单状态 |
-| GET | `/api/v1/keyguard/licenses/retrieve` | 经订单核验后取回真实授权材料 |
-| GET | `/api/v1/keyguard/release/latest` | 获取正式发布版本元数据和下载信息 |
+| GET | `/api/v1/keyguard/licenses/retrieve` | 经订单核验后取回授权材料 |
+| GET | `/api/v1/keyguard/release/latest` | 获取正式版本元数据 |
 
-上述路径目前只是接口预留，不保证最终合同、字段或安全流程。实现前需明确订单身份核验、支付服务端回调验签、重复通知处理、授权取回身份验证、限流和隐私告知。浏览器端不得保存支付密钥、签发私钥或信任仅由客户端提交的“支付成功”状态。
+## 待支付项目确认
 
-## 当前前端接入边界
-
-当前已建立 `src/lib/keyguard-payment/api-adapter.mjs` 前端适配边界。默认适配器离线返回 unavailable，不发起网络请求；开发 Mock 通过显式开发参数动态加载，生产构建会排除 Mock。正式服务接入仍需等待接口契约冻结，并完成订单身份校验与支付安全设计。
+1. 错误响应的统一字段结构，以及不确定结果是否总返回 `orderId`/`token`。
+2. 测试库存/次数上限、限流策略和重置方式。
+3. `mode` 的完整取值集合与测试/正式模式切换方案。
+4. 二维码有效期、订单过期时间、`PAID` 到 `DELIVERED` 的预期延迟。
+5. 模拟授权码格式、长度和有效期；空授权码的最终处理。
+6. 两个入口是否共享同一订单存储，以及故障切换流程。
+7. CORS、来源白名单和 `bunny-one-by-one.vercel.app` 的实际部署状态。
+8. 真实付款验收的退款、对账和测试订单标识方案。
+9. 联调通过后是否提供独立正式支付模式。
 
 ## 隐私边界
 
-客户端本地输入处理与本地诊断日志属于软件运行数据。若未来接入购买、支付或订单取回，服务端可能处理完成交易所必要的订单标识、支付状态及用户提供的联系方式等信息；需在后端上线前单独确认并发布对应隐私说明。
+若未来正式接入购买、支付或订单查询，服务端可能处理完成交易所必要的订单标识、支付状态及用户主动提供的联系方式。上线前需由负责人确认并发布相应隐私说明；本轮未新增隐私数据处理。

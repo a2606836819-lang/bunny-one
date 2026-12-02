@@ -1,3 +1,5 @@
+import { TEST_ORDER_SESSION_KEY, TEST_POLL_WINDOW_MS, findWebTestEndpoint } from './payment-config.mjs';
+
 export const PAYMENT_STATES = Object.freeze({
   IDLE: 'idle',
   CREATING: 'creating',
@@ -12,10 +14,10 @@ export const PAYMENT_STATES = Object.freeze({
 
 const TRANSITIONS = Object.freeze({
   [PAYMENT_STATES.IDLE]: [PAYMENT_STATES.CREATING, PAYMENT_STATES.UNAVAILABLE],
-  [PAYMENT_STATES.CREATING]: [PAYMENT_STATES.QR, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR, PAYMENT_STATES.UNAVAILABLE],
-  [PAYMENT_STATES.QR]: [PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
+  [PAYMENT_STATES.CREATING]: [PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR, PAYMENT_STATES.UNAVAILABLE],
+  [PAYMENT_STATES.QR]: [PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.PAID_PENDING_DELIVERY, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
   [PAYMENT_STATES.CONFIRMING]: [PAYMENT_STATES.PAID_PENDING_DELIVERY, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
-  [PAYMENT_STATES.PAID_PENDING_DELIVERY]: [PAYMENT_STATES.DELIVERED, PAYMENT_STATES.ERROR],
+  [PAYMENT_STATES.PAID_PENDING_DELIVERY]: [PAYMENT_STATES.DELIVERED, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
   [PAYMENT_STATES.DELIVERED]: [],
   [PAYMENT_STATES.EXPIRED]: [],
   [PAYMENT_STATES.ERROR]: [],
@@ -54,8 +56,8 @@ export function createSingleFlightPoller(poll, {
   let timer = null;
   let inFlight = false;
 
-  const tick = async () => {
-    if (timer === null || inFlight) return false;
+  const tick = async (allowStopped = false) => {
+    if (inFlight || (timer === null && !allowStopped)) return false;
     inFlight = true;
     try {
       await poll();
@@ -80,7 +82,7 @@ export function createSingleFlightPoller(poll, {
       timer = null;
       return true;
     },
-    pollNow: tick,
+    pollNow: () => tick(true),
     get running() { return timer !== null; },
   });
 }
@@ -120,4 +122,72 @@ export function restoreDevPaymentSession(storage, now = Date.now()) {
 
 export function clearDevPaymentSession(storage) {
   try { storage?.removeItem(DEV_SESSION_KEY); } catch { /* 存储不可用时仍可关闭弹窗 */ }
+}
+
+function isSessionText(value, maxLength) {
+  return typeof value === 'string' && value.length > 0 && value.length <= maxLength;
+}
+
+// 仅保存订单号、查询凭证和入口；口令与授权码不进入会话存储。
+export function saveTestOrderSession(storage, session) {
+  if (!storage || session?.kind !== 'web-test' || !findWebTestEndpoint(session.endpointId)) return false;
+  if (!isSessionText(session.orderId, 256) || !isSessionText(session.token, 4096)
+    || !Number.isFinite(session.createdAt) || session.createdAt <= 0) return false;
+  try {
+    storage.setItem(TEST_ORDER_SESSION_KEY, JSON.stringify({
+      schema: 1,
+      kind: 'web-test',
+      orderId: session.orderId,
+      token: session.token,
+      endpointId: session.endpointId,
+      createdAt: session.createdAt,
+      reviewRequired: session.reviewRequired === true,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function restoreTestOrderSession(storage) {
+  if (!storage) return null;
+  try {
+    const value = JSON.parse(storage.getItem(TEST_ORDER_SESSION_KEY) || 'null');
+    if (value?.schema !== 1 || value?.kind !== 'web-test'
+      || !findWebTestEndpoint(value.endpointId)
+      || !isSessionText(value.orderId, 256) || !isSessionText(value.token, 4096)
+      || !Number.isFinite(value.createdAt) || value.createdAt <= 0) return null;
+    return {
+      schema: 1,
+      kind: 'web-test',
+      orderId: value.orderId,
+      token: value.token,
+      endpointId: value.endpointId,
+      createdAt: value.createdAt,
+      reviewRequired: value.reviewRequired === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearTestOrderSession(storage) {
+  try { storage?.removeItem(TEST_ORDER_SESSION_KEY); } catch { /* 关闭弹窗不依赖会话存储 */ }
+}
+
+export function isActivePaymentState(state) {
+  return [PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.PAID_PENDING_DELIVERY].includes(state);
+}
+
+export function classifyTestOrderStatus(status, licenseCode) {
+  const normalized = typeof status === 'string' ? status.trim().toUpperCase() : '';
+  if (normalized === 'DELIVERED') return licenseCode ? 'delivered' : 'paid-pending';
+  if (normalized === 'PAID') return 'paid-pending';
+  if (['EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(normalized)) return 'expired';
+  return 'pending';
+}
+
+export function autoPollingRemainingMs(createdAt, now = Date.now(), windowMs = TEST_POLL_WINDOW_MS) {
+  if (!Number.isFinite(createdAt) || !Number.isFinite(now) || !Number.isFinite(windowMs)) return 0;
+  return Math.max(0, createdAt + windowMs - now);
 }

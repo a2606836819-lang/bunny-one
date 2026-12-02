@@ -1,5 +1,17 @@
 import { PAYMENT_STATES, restoreDevPaymentSession, saveDevPaymentSession } from './payment-flow.mjs';
 
+export const DEV_MOCK_STATUS_MESSAGES = Object.freeze({
+  [PAYMENT_STATES.IDLE]: ['等待开始', '仅开发环境可启动本地模拟流程。'],
+  [PAYMENT_STATES.CREATING]: ['正在创建测试订单…', '不会访问支付平台或创建真实订单。'],
+  [PAYMENT_STATES.QR]: ['等待扫码付款（模拟）', '下方是标有 TEST ONLY 的占位框，不是二维码。'],
+  [PAYMENT_STATES.CONFIRMING]: ['支付确认中（模拟）', '正在通过本地模拟适配器确认状态。'],
+  [PAYMENT_STATES.PAID_PENDING_DELIVERY]: ['模拟付款已确认，等待授权交付', '展示交付等待状态；不会生成真实授权。'],
+  [PAYMENT_STATES.DELIVERED]: ['模拟交付完成', '以下内容明确无效，不能用于激活 KeyGuard。'],
+  [PAYMENT_STATES.EXPIRED]: ['模拟付款码已过期', '此模拟订单已锁定，不会自动重新创建或再次付款。'],
+  [PAYMENT_STATES.ERROR]: ['模拟流程遇到异常', '请勿重复付款。真实购买仍请联系微信客服核实。'],
+  [PAYMENT_STATES.UNAVAILABLE]: ['在线支付尚未接入', '没有发起网络请求或创建订单，请联系微信客服购买。'],
+});
+
 // 只能由 DEV + 显式调试参数动态加载。所有标识均为模拟数据，不是订单、二维码或可用授权码。
 export function createDevMockPaymentAdapter({ storage, now = () => Date.now() } = {}) {
   let record = restoreDevPaymentSession(storage, now());

@@ -1,3 +1,6 @@
+---
+import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
+---
 <div id="kg-payment-modal" class="fixed inset-0 z-[90] hidden" role="dialog" aria-modal="true" aria-labelledby="kg-payment-title" aria-hidden="true" hidden>
   <button class="absolute inset-0 h-full w-full bg-slate-950/55 backdrop-blur-sm" type="button" data-payment-close aria-label="关闭支付窗口"></button>
   <section class="kg-payment-card relative z-10 mx-auto my-4 max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:my-10 sm:p-7">
@@ -6,7 +9,10 @@
         <p class="text-xs font-semibold uppercase tracking-[.16em] text-blue-600">KEYGUARD CHECKOUT</p>
         <h2 id="kg-payment-title" class="mt-1 text-xl font-bold text-slate-900">购买 KeyGuard · ¥6.8</h2>
       </div>
-      <button class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50" type="button" data-payment-close aria-label="关闭支付窗口">×</button>
+      <div class="flex items-center gap-2">
+        <span id="kg-payment-mode-badge" class="hidden rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold tracking-[.12em] text-amber-900">TEST MODE</span>
+        <button class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-slate-200 text-slate-500 hover:bg-slate-50" type="button" data-payment-close aria-label="关闭支付窗口">×</button>
+      </div>
     </header>
 
     <div id="kg-payment-live" class="mt-5" aria-live="polite">
@@ -38,6 +44,52 @@
           <button id="kg-payment-reset-mock" class="min-h-10 rounded-lg text-sm text-slate-500 underline sm:col-span-2" type="button">清除本页模拟会话</button>
         </div>
       </div>}
+
+      <div id="kg-payment-test-panel" class="hidden" data-test-only>
+        <div class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-3 text-amber-950">
+          <p class="text-sm font-bold">真实支付联调 · 0.01 元测试交易</p>
+          <p class="mt-1 text-xs leading-5">仅限负责人显式进入。正式商品售价仍为 ¥6.80；测试交付不是正式软件授权。</p>
+        </div>
+
+        <form id="kg-payment-test-form" class="mt-4 space-y-4" novalidate>
+          <div>
+            <label for="kg-payment-test-key" class="text-sm font-semibold text-slate-900">临时联调口令</label>
+            <input id="kg-payment-test-key" class="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入负责人提供的临时口令" />
+            <p class="mt-1.5 text-xs leading-5 text-slate-500">口令只保留在当前页面内存，仅用于本次创建请求；不会写入源码、存储、URL、日志或构建产物。</p>
+          </div>
+          <div>
+            <label for="kg-payment-test-endpoint" class="text-sm font-semibold text-slate-900">接口入口</label>
+            <select id="kg-payment-test-endpoint" class="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100">
+              {WEB_TEST_ENDPOINTS.map((endpoint) => <option value={endpoint.id}>{endpoint.label}</option>)}
+            </select>
+            <p class="mt-1.5 text-xs leading-5 text-slate-500">创建失败后不会自动切换入口或重新下单；恢复订单时沿用创建时的入口。</p>
+          </div>
+          <button id="kg-payment-test-create" class="min-h-11 w-full rounded-xl bg-[#1A2B4C] px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" type="submit">创建 0.01 元测试订单</button>
+        </form>
+
+        <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <p id="kg-payment-test-status" class="text-sm font-semibold text-slate-900">等待输入联调口令</p>
+          <p id="kg-payment-test-detail" class="mt-1 text-xs leading-5 text-slate-600">真实接口联调仅在获得授权的来源页面上可用。</p>
+          <p id="kg-payment-test-order" class="mt-2 break-all font-mono text-[11px] text-slate-500"></p>
+        </div>
+
+        <div id="kg-payment-test-qr-panel" class="mt-4 hidden rounded-2xl border border-slate-200 bg-white p-5 text-center">
+          <img id="kg-payment-test-qr" class="mx-auto h-44 w-44 rounded-lg bg-white object-contain" alt="微信测试支付二维码" width="176" height="176" referrerpolicy="no-referrer" />
+          <p id="kg-payment-test-amount" class="mt-3 text-sm font-bold text-slate-900">测试金额：¥0.01（1 分）</p>
+          <p id="kg-payment-test-signature" class="mt-1 text-xs font-semibold text-emerald-700"></p>
+          <p class="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">这是真实微信测试付款，仅需 0.01 元；不是正式购买页面。</p>
+        </div>
+
+        <div id="kg-payment-test-license" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <p class="text-sm font-bold text-emerald-900">测试交付完成 · 非正式授权</p>
+          <p class="mt-1 text-xs leading-5 text-emerald-800">以下为接口返回的模拟授权码，仅用于联调验证，不得作为正式销售或客户授权。</p>
+          <code id="kg-payment-test-code" class="mt-2 block break-all rounded bg-white p-2 font-mono text-xs text-slate-700"></code>
+          <button id="kg-payment-test-copy" class="mt-3 min-h-10 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800" type="button">复制测试授权码</button>
+          <span id="kg-payment-test-copy-status" class="ml-2 text-xs text-emerald-800" aria-live="polite"></span>
+        </div>
+
+        <button id="kg-payment-test-continue" class="mt-4 hidden min-h-11 w-full rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-semibold text-blue-800 hover:bg-blue-100" type="button">继续查询原订单</button>
+      </div>
     </div>
 
     <footer class="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -47,8 +99,20 @@
   </section>
 </div>
 <script>
-  import { createPaymentApiAdapter } from '../lib/keyguard-payment/api-adapter.mjs';
-  import { PAYMENT_STATES, canCreatePaymentOrder, clearDevPaymentSession, createSingleFlightPoller, transitionPaymentState } from '../lib/keyguard-payment/payment-flow.mjs';
+  import {
+    PAYMENT_STATES,
+    autoPollingRemainingMs,
+    canCreatePaymentOrder,
+    classifyTestOrderStatus,
+    clearDevPaymentSession,
+    createSingleFlightPoller,
+    isActivePaymentState,
+    restoreTestOrderSession,
+    saveTestOrderSession,
+    transitionPaymentState,
+  } from '../lib/keyguard-payment/payment-flow.mjs';
+  import { TEST_ENTRY_PARAM, TEST_ORDER_AMOUNT_FEN, TEST_POLL_INTERVAL_MS, findWebTestEndpoint, testErrorMessage } from '../lib/keyguard-payment/payment-config.mjs';
+  import { createWebTestPaymentAdapter } from '../lib/keyguard-payment/web-test-adapter.mjs';
 
   const modal = document.getElementById('kg-payment-modal');
   const root = document.getElementById('kg-product');
@@ -58,53 +122,92 @@
   const devDetail = document.getElementById('kg-payment-dev-detail');
   const devQr = document.getElementById('kg-payment-dev-qr');
   const mockOrderLabel = document.getElementById('kg-payment-mock-order');
-  const licensePanel = document.getElementById('kg-payment-dev-license');
-  const licenseCode = document.getElementById('kg-payment-dev-code');
-  const copyStatus = document.getElementById('kg-payment-dev-copy-status');
+  const devLicensePanel = document.getElementById('kg-payment-dev-license');
+  const devLicenseCode = document.getElementById('kg-payment-dev-code');
+  const devCopyStatus = document.getElementById('kg-payment-dev-copy-status');
+  const testPanel = document.getElementById('kg-payment-test-panel');
+  const testForm = document.getElementById('kg-payment-test-form');
+  const testFormWrap = testForm;
+  const testKeyInput = document.getElementById('kg-payment-test-key');
+  const testEndpointSelect = document.getElementById('kg-payment-test-endpoint');
+  const testCreateButton = document.getElementById('kg-payment-test-create');
+  const testStatus = document.getElementById('kg-payment-test-status');
+  const testDetail = document.getElementById('kg-payment-test-detail');
+  const testOrderLabel = document.getElementById('kg-payment-test-order');
+  const testQrPanel = document.getElementById('kg-payment-test-qr-panel');
+  const testQrImage = document.getElementById('kg-payment-test-qr');
+  const testAmount = document.getElementById('kg-payment-test-amount');
+  const testSignature = document.getElementById('kg-payment-test-signature');
+  const testLicensePanel = document.getElementById('kg-payment-test-license');
+  const testLicenseCode = document.getElementById('kg-payment-test-code');
+  const testCopyStatus = document.getElementById('kg-payment-test-copy-status');
+  const testContinue = document.getElementById('kg-payment-test-continue');
+  const modeBadge = document.getElementById('kg-payment-mode-badge');
   const purchaseLinks = root?.querySelectorAll('[data-keyguard-purchase]') || [];
+  const copyButton = document.getElementById('kg-payment-dev-copy');
+  const testCopyButton = document.getElementById('kg-payment-test-copy');
 
   if (modal && root) {
-    const isDevMock = import.meta.env.DEV && new URLSearchParams(window.location.search).get('kg-payment-mock') === '1';
-    let api = createPaymentApiAdapter();
+    const params = new URLSearchParams(window.location.search);
+    const isDevMock = import.meta.env.DEV && params.get('kg-payment-mock') === '1';
+    const storage = (() => { try { return window.sessionStorage; } catch { return null; } })();
+    const pendingTestSession = isDevMock ? null : restoreTestOrderSession(storage);
+    const testEntryRequested = !isDevMock && params.get(TEST_ENTRY_PARAM) === '1';
+    const checkoutMode = isDevMock ? 'mock' : (testEntryRequested || pendingTestSession ? 'test' : 'normal');
+    const webTestApi = createWebTestPaymentAdapter();
     let mockApi = null;
+    let mockStatusMessages = {};
+    let poller = null;
     let state = PAYMENT_STATES.IDLE;
     let order = null;
     let currentCode = '';
     let createInFlight = false;
     let lastTrigger = null;
     let previousBodyOverflow = '';
+    let isModalOpen = false;
+    let restoreAttempted = false;
+    let pendingRestore = pendingTestSession;
+    let testQueryPaused = false;
+    let testDetailOverride = '';
+    let testSignatureVerified = false;
+    let testAmountFen = TEST_ORDER_AMOUNT_FEN;
+    let pollDeadlineTimer = null;
 
-    if (import.meta.env.DEV && isDevMock) {
-      const storage = (() => { try { return window.sessionStorage; } catch { return null; } })();
-      const { createDevMockPaymentAdapter } = await import('../lib/keyguard-payment/dev-mock-adapter.mjs');
+    if (isDevMock) {
+      const { DEV_MOCK_STATUS_MESSAGES, createDevMockPaymentAdapter } = await import('../lib/keyguard-payment/dev-mock-adapter.mjs');
       mockApi = createDevMockPaymentAdapter({ storage });
-      api = mockApi;
-      prodFallback?.classList.add('hidden');
-      devPanel?.classList.remove('hidden');
+      mockStatusMessages = DEV_MOCK_STATUS_MESSAGES;
     }
 
-    const copyButton = document.getElementById('kg-payment-dev-copy');
-    const statusMessages = {
-      [PAYMENT_STATES.IDLE]: ['等待开始', '仅开发环境可启动本地模拟流程。'],
-      [PAYMENT_STATES.CREATING]: ['正在创建测试订单…', '不会访问支付平台或创建真实订单。'],
-      [PAYMENT_STATES.QR]: ['等待扫码付款（模拟）', '下方是标有 TEST ONLY 的占位框，不是二维码。'],
-      [PAYMENT_STATES.CONFIRMING]: ['支付确认中（模拟）', '正在通过本地模拟适配器确认状态。'],
-      [PAYMENT_STATES.PAID_PENDING_DELIVERY]: ['模拟付款已确认，等待授权交付', '展示交付等待状态；不会生成真实授权。'],
-      [PAYMENT_STATES.DELIVERED]: ['模拟交付完成', '以下内容明确无效，不能用于激活 KeyGuard。'],
-      [PAYMENT_STATES.EXPIRED]: ['模拟付款码已过期', '此模拟订单已锁定，不会自动重新创建或再次付款。'],
-      [PAYMENT_STATES.ERROR]: ['模拟流程遇到异常', '请勿重复付款。真实购买仍请联系微信客服核实。'],
-      [PAYMENT_STATES.UNAVAILABLE]: ['在线支付尚未接入', '没有发起网络请求或创建订单，请联系微信客服购买。'],
+    const testStatusMessages = {
+      [PAYMENT_STATES.IDLE]: ['等待输入联调口令', '输入临时口令后创建 0.01 元测试订单。'],
+      [PAYMENT_STATES.CREATING]: ['正在创建测试订单…', '只发送一次创建请求，不会自动切换入口。'],
+      [PAYMENT_STATES.QR]: ['等待微信扫码支付 0.01 元', '这是测试交易；正式商品售价仍为 ¥6.80。'],
+      [PAYMENT_STATES.CONFIRMING]: ['正在确认原订单', '已保留订单信息，正在查询状态，不会重新下单。'],
+      [PAYMENT_STATES.PAID_PENDING_DELIVERY]: ['付款已确认，等待测试交付', '授权码返回前请保持页面打开，不要重复付款。'],
+      [PAYMENT_STATES.DELIVERED]: ['测试交付完成', '以下内容仅为联调测试授权，不是正式软件授权。'],
+      [PAYMENT_STATES.EXPIRED]: ['测试订单已结束', '不会自动重新下单。如已付款请联系负责人核实。'],
+      [PAYMENT_STATES.ERROR]: ['联调流程异常', '请勿重复付款或重新下单；保留订单信息并联系负责人。'],
     };
 
-    const render = () => {
-      if (!isDevMock) return;
-      const [title, detail] = statusMessages[state] || statusMessages[PAYMENT_STATES.ERROR];
+    const endpointLabel = (endpointId) => findWebTestEndpoint(endpointId)?.label || '未知入口';
+
+    const setPanels = () => {
+      prodFallback?.classList.toggle('hidden', checkoutMode !== 'normal');
+      devPanel?.classList.toggle('hidden', checkoutMode !== 'mock');
+      testPanel?.classList.toggle('hidden', checkoutMode !== 'test');
+      modeBadge?.classList.toggle('hidden', checkoutMode !== 'test');
+    };
+
+    const renderMock = () => {
+      if (checkoutMode !== 'mock') return;
+      const [title, detail] = mockStatusMessages[state] || mockStatusMessages[PAYMENT_STATES.ERROR];
       devStatus.textContent = title;
       devDetail.textContent = detail;
       devQr.classList.toggle('hidden', ![PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING].includes(state));
-      licensePanel.classList.toggle('hidden', state !== PAYMENT_STATES.DELIVERED);
+      devLicensePanel.classList.toggle('hidden', state !== PAYMENT_STATES.DELIVERED);
       mockOrderLabel.textContent = order ? `${order.orderId} · 仅本地模拟` : '';
-      if (state === PAYMENT_STATES.DELIVERED && currentCode) licenseCode.textContent = currentCode;
+      if (state === PAYMENT_STATES.DELIVERED && currentCode) devLicenseCode.textContent = currentCode;
       const active = state === PAYMENT_STATES.QR;
       document.getElementById('kg-payment-simulate-paid').disabled = !active;
       document.getElementById('kg-payment-simulate-expired').disabled = !active;
@@ -112,14 +215,267 @@
       document.getElementById('kg-payment-simulate-delivery-error').disabled = !active;
     };
 
+    const renderTest = () => {
+      if (checkoutMode !== 'test') return;
+      const [title, detail] = testStatusMessages[state] || testStatusMessages[PAYMENT_STATES.ERROR];
+      const active = isActivePaymentState(state);
+      testStatus.textContent = testQueryPaused && active ? '自动查询已暂停' : title;
+      testDetail.textContent = testDetailOverride || detail;
+      testOrderLabel.textContent = order ? `测试订单：${order.orderId} · ${endpointLabel(order.endpointId)}` : '';
+      testFormWrap.classList.toggle('hidden', Boolean(order));
+      const formDisabled = Boolean(order) || createInFlight || state !== PAYMENT_STATES.IDLE;
+      testKeyInput.disabled = formDisabled;
+      testEndpointSelect.disabled = formDisabled;
+      testCreateButton.disabled = formDisabled;
+      testQrPanel.classList.toggle('hidden', !(state === PAYMENT_STATES.QR && order?.qrCode));
+      testLicensePanel.classList.toggle('hidden', state !== PAYMENT_STATES.DELIVERED || !currentCode);
+      testContinue.classList.toggle('hidden', !(testQueryPaused && active));
+      if (state === PAYMENT_STATES.QR && order?.qrCode) testQrImage.src = order.qrCode;
+      testAmount.textContent = `测试金额：¥0.01（${testAmountFen} 分）`;
+      testSignature.textContent = testSignatureVerified ? '接口签名校验通过' : '';
+      if (state === PAYMENT_STATES.DELIVERED && currentCode) testLicenseCode.textContent = currentCode;
+    };
+
+    const render = () => {
+      if (checkoutMode === 'mock') renderMock();
+      else if (checkoutMode === 'test') renderTest();
+    };
+
     const setState = (next) => {
       state = transitionPaymentState(state, next);
       render();
     };
 
-    const poller = createSingleFlightPoller(async () => {
+    const clearPollDeadline = () => {
+      if (pollDeadlineTimer !== null) {
+        window.clearTimeout(pollDeadlineTimer);
+        pollDeadlineTimer = null;
+      }
+    };
+
+    const stopAutoPolling = () => {
+      clearPollDeadline();
+      poller?.stop();
+    };
+
+    const startAutoPolling = () => {
+      if (!order || !isModalOpen || order.reviewRequired || !isActivePaymentState(state)) return;
+      const remaining = autoPollingRemainingMs(order.createdAt, Date.now());
+      clearPollDeadline();
+      if (remaining <= 0) {
+        testQueryPaused = true;
+        renderTest();
+        return;
+      }
+      testQueryPaused = false;
+      poller.start();
+      pollDeadlineTimer = window.setTimeout(() => {
+        pollDeadlineTimer = null;
+        poller.stop();
+        if (isActivePaymentState(state)) {
+          testQueryPaused = true;
+          testDetailOverride = '已自动查询 5 分钟，订单仍待确认。这不代表订单失败，可继续查询原订单。';
+          renderTest();
+        }
+      }, remaining);
+    };
+
+    const applyTestStatus = (result) => {
+      const kind = classifyTestOrderStatus(result.status, result.licenseCode);
+      if (result.status.toUpperCase() === 'DELIVERED' && !result.licenseCode) {
+        testDetailOverride = '订单已标记交付，但授权码为空；将继续查询，请勿重复付款。';
+      } else {
+        testDetailOverride = '';
+      }
+
+      if (kind === 'delivered') {
+        currentCode = result.licenseCode;
+        if (state === PAYMENT_STATES.QR || state === PAYMENT_STATES.CONFIRMING) {
+          setState(PAYMENT_STATES.PAID_PENDING_DELIVERY);
+        }
+        if (state !== PAYMENT_STATES.DELIVERED) setState(PAYMENT_STATES.DELIVERED);
+        stopAutoPolling();
+        testQueryPaused = false;
+        testDetailOverride = '接口已返回模拟授权码，仅用于联调验证，不是正式授权。';
+        renderTest();
+        return;
+      }
+
+      if (kind === 'paid-pending') {
+        if (state === PAYMENT_STATES.QR || state === PAYMENT_STATES.CONFIRMING) {
+          setState(PAYMENT_STATES.PAID_PENDING_DELIVERY);
+        }
+        if (!(result.status.toUpperCase() === 'DELIVERED' && !result.licenseCode)) {
+          testDetailOverride = '付款已确认，授权码尚未返回；请保持页面打开，不要重复付款。';
+        }
+        renderTest();
+        return;
+      }
+
+      if (kind === 'expired') {
+        if (isActivePaymentState(state)) setState(PAYMENT_STATES.EXPIRED);
+        stopAutoPolling();
+        testQueryPaused = false;
+        testDetailOverride = '订单已结束，不会自动重新下单；如已付款请联系负责人核实。';
+        renderTest();
+        return;
+      }
+
+      if (state === PAYMENT_STATES.CONFIRMING) {
+        testDetailOverride = '订单已创建，但尚未取得付款码；请勿重复付款，继续查询或联系负责人。';
+      } else if (order?.qrCode) {
+        testDetailOverride = '等待扫码支付 0.01 元测试交易；页面会每 3 秒查询一次原订单。';
+      } else {
+        testDetailOverride = '订单尚未返回可用付款码；请勿重复付款，继续查询或联系负责人。';
+      }
+      renderTest();
+    };
+
+    const handleTestQueryError = (error) => {
+      const code = error?.code || 'INTERNAL_ERROR';
+      const message = testErrorMessage(code);
+      stopAutoPolling();
+      if (code === 'NETWORK_ERROR' || code === 'INTERNAL_ERROR') {
+        testQueryPaused = true;
+        testDetailOverride = `${message} 可继续查询原订单，不会自动创建新订单。`;
+        renderTest();
+        return;
+      }
+      if (isActivePaymentState(state)) setState(PAYMENT_STATES.ERROR);
+      testQueryPaused = false;
+      testDetailOverride = `${message} 原订单信息已保留。`;
+      renderTest();
+    };
+
+    const createTestOrder = async () => {
+      if (checkoutMode !== 'test' || !isModalOpen || order || createInFlight
+        || !canCreatePaymentOrder(state)) return;
+      const passphrase = testKeyInput.value.trim();
+      testKeyInput.value = '';
+      if (!passphrase) {
+        testDetailOverride = testErrorMessage('MISSING_TEST_KEY');
+        renderTest();
+        testKeyInput.focus();
+        return;
+      }
+      const endpointId = testEndpointSelect.value;
+      if (!findWebTestEndpoint(endpointId)) {
+        testDetailOverride = testErrorMessage('NOT_CONFIGURED');
+        renderTest();
+        return;
+      }
+
+      createInFlight = true;
+      testDetailOverride = '';
+      setState(PAYMENT_STATES.CREATING);
+      try {
+        const created = await webTestApi.createOrder({ passphrase, endpointId });
+        order = { kind: 'web-test', ...created, createdAt: Date.now(), reviewRequired: false };
+        currentCode = '';
+        testSignatureVerified = created.signatureVerified;
+        testAmountFen = created.amountFen;
+        const saved = saveTestOrderSession(storage, order);
+        setState(PAYMENT_STATES.QR);
+        testDetailOverride = saved
+          ? '测试订单已创建；刷新本标签页后可继续查询原订单，新建订单需重新输入口令。'
+          : '测试订单已创建，但无法保存查询凭证；请保持页面打开，刷新后将无法恢复。';
+        startAutoPolling();
+        renderTest();
+      } catch (error) {
+        const code = error?.code || 'INTERNAL_ERROR';
+        const hasCredentials = Boolean(error?.orderId && error?.token);
+        if (hasCredentials) {
+          order = {
+            kind: 'web-test',
+            orderId: error.orderId,
+            token: error.token,
+            endpointId,
+            createdAt: Date.now(),
+            reviewRequired: false,
+          };
+          const saved = saveTestOrderSession(storage, order);
+          setState(PAYMENT_STATES.CONFIRMING);
+          testDetailOverride = code === 'CREATE_UNCERTAIN'
+            ? `下单结果不确定，已保留订单信息并继续查询原订单。${saved ? '' : ' 查询凭证无法保存，请保持页面打开。'}`
+            : `${testErrorMessage(code)} 已保留下单返回的订单信息并继续查询原订单，不会自动重新下单。${saved ? '' : ' 查询凭证无法保存，请保持页面打开。'}`;
+          startAutoPolling();
+          void poller.pollNow();
+        } else {
+          if (['ORIGIN_DENIED', 'TEST_ACCESS_DENIED', 'NOT_CONFIGURED', 'STOCK_OR_TEST_LIMIT', 'MISSING_TEST_KEY'].includes(code)) {
+            state = PAYMENT_STATES.IDLE;
+          } else {
+            setState(PAYMENT_STATES.ERROR);
+          }
+          testDetailOverride = testErrorMessage(code);
+        }
+      } finally {
+        createInFlight = false;
+        renderTest();
+      }
+    };
+
+    const restoreTestOrder = () => {
+      if (!pendingRestore) return false;
+      order = { ...pendingRestore };
+      pendingRestore = null;
+      stopAutoPolling();
+      testEndpointSelect.value = order.endpointId;
+      if (order.reviewRequired) {
+        state = PAYMENT_STATES.ERROR;
+        testDetailOverride = '此前测试订单响应异常，已停止展示付款码并保留订单信息；请联系负责人核实。';
+        renderTest();
+        return true;
+      }
+      state = PAYMENT_STATES.QR;
+      currentCode = '';
+      testDetailOverride = '正在查询刷新前创建的原测试订单…';
+      const remaining = autoPollingRemainingMs(order.createdAt, Date.now());
+      if (remaining > 0) {
+        startAutoPolling();
+        void poller.pollNow();
+      } else {
+        testQueryPaused = true;
+        testDetailOverride = '原测试订单已超过 5 分钟自动查询窗口；可继续查询，系统不会重新下单。';
+      }
+      renderTest();
+      return true;
+    };
+
+    const createMockOrder = async () => {
+      if (!canCreatePaymentOrder(state) || createInFlight || checkoutMode !== 'mock') return;
+      createInFlight = true;
+      setState(PAYMENT_STATES.CREATING);
+      try {
+        const result = await mockApi.createOrder();
+        if (!result.order) {
+          setState(PAYMENT_STATES.UNAVAILABLE);
+          return;
+        }
+        order = result.order;
+        setState(PAYMENT_STATES.QR);
+        if (isModalOpen) poller.start();
+      } catch {
+        setState(PAYMENT_STATES.ERROR);
+        devDetail.textContent = '创建模拟订单失败；未创建付款请求。';
+      } finally {
+        createInFlight = false;
+      }
+    };
+
+    const restoreMock = () => {
+      const saved = mockApi?.getSession();
+      if (!saved) return false;
+      order = saved;
+      state = saved.state;
+      if (state === PAYMENT_STATES.DELIVERED) currentCode = mockApi.getActivationCode(order.orderId) || '';
+      renderMock();
+      if (isModalOpen && [PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING].includes(state)) poller.start();
+      return true;
+    };
+
+    const mockPollHandler = async () => {
       if (!order) return;
-      const result = await api.getOrderStatus(order.orderId);
+      const result = await mockApi.getOrderStatus(order.orderId);
       if (result.status === 'expired' && [PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING].includes(state)) {
         setState(PAYMENT_STATES.EXPIRED);
         poller.stop();
@@ -129,7 +485,7 @@
         setState(PAYMENT_STATES.PAID_PENDING_DELIVERY);
         await new Promise(resolve => window.setTimeout(resolve, 650));
         try {
-          const delivered = await api.deliverLicense(order.orderId);
+          const delivered = await mockApi.deliverLicense(order.orderId);
           currentCode = delivered.activationCode;
           setState(PAYMENT_STATES.DELIVERED);
         } catch {
@@ -138,77 +494,71 @@
           poller.stop();
         }
       }
-    }, {
-      intervalMs: 1200,
-      onError: () => {
-        if ([PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.PAID_PENDING_DELIVERY].includes(state)) setState(PAYMENT_STATES.ERROR);
-        devDetail.textContent = '网络异常。请勿再次付款；先联系微信客服核实订单状态。';
-        poller.stop();
-      },
-    });
-
-    const restoreMock = () => {
-      const saved = mockApi?.getSession();
-      if (!saved) return false;
-      order = saved;
-      state = saved.state;
-      if (state === PAYMENT_STATES.DELIVERED) currentCode = mockApi.getActivationCode(order.orderId) || '';
-      render();
-      if ([PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING].includes(state)) poller.start();
-      return true;
     };
 
-    const createMockOrder = async () => {
-      if (!canCreatePaymentOrder(state) || createInFlight || !isDevMock) return;
-      createInFlight = true;
-      setState(PAYMENT_STATES.CREATING);
-      try {
-        const result = await api.createOrder();
-        if (!result.order) {
-          setState(PAYMENT_STATES.UNAVAILABLE);
-          return;
-        }
-        order = result.order;
-        setState(PAYMENT_STATES.QR);
-        poller.start();
-      } catch {
-        setState(PAYMENT_STATES.ERROR);
-        devDetail.textContent = '创建模拟订单失败；未创建付款请求。';
-      } finally {
-        createInFlight = false;
-      }
+    const testPollHandler = async () => {
+      if (!order || !isModalOpen || order.reviewRequired) return;
+      const result = await webTestApi.getOrderStatus({
+        orderId: order.orderId,
+        token: order.token,
+        endpointId: order.endpointId,
+      });
+      testDetailOverride = '';
+      applyTestStatus(result);
     };
+
+    if (checkoutMode === 'mock') {
+      poller = createSingleFlightPoller(mockPollHandler, {
+        intervalMs: 1200,
+        onError: () => {
+          if ([PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.PAID_PENDING_DELIVERY].includes(state)) setState(PAYMENT_STATES.ERROR);
+          devDetail.textContent = '网络异常。请勿再次付款；先联系微信客服核实订单状态。';
+          poller.stop();
+        },
+      });
+    } else if (checkoutMode === 'test') {
+      poller = createSingleFlightPoller(testPollHandler, {
+        intervalMs: TEST_POLL_INTERVAL_MS,
+        onError: handleTestQueryError,
+      });
+    }
 
     const openModal = async (trigger) => {
       lastTrigger = trigger;
+      isModalOpen = true;
       previousBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       modal.hidden = false;
       modal.setAttribute('aria-hidden', 'false');
+      setPanels();
       const closeButton = modal.querySelector('[data-payment-close]');
       closeButton?.focus();
-      if (isDevMock) {
+
+      if (checkoutMode === 'mock') {
         if (!restoreMock()) await createMockOrder();
-      } else if (canCreatePaymentOrder(state) && !createInFlight) {
-        createInFlight = true;
-        setState(PAYMENT_STATES.CREATING);
-        try {
-          // 默认适配器只返回 unavailable，不发网络请求；未冻结接口时不得创建真实订单。
-          const result = await api.createOrder();
-          setState(result.status === 'unavailable' ? PAYMENT_STATES.UNAVAILABLE : PAYMENT_STATES.ERROR);
-        } catch {
-          setState(PAYMENT_STATES.ERROR);
-        } finally {
-          createInFlight = false;
+      } else if (checkoutMode === 'test') {
+        if (!restoreAttempted) {
+          restoreAttempted = true;
+          if (!restoreTestOrder()) {
+            testDetailOverride = '';
+            renderTest();
+            testKeyInput.focus();
+          }
+        } else if (order && isActivePaymentState(state) && !testQueryPaused && !order.reviewRequired) {
+          startAutoPolling();
+        } else {
+          renderTest();
         }
       }
     };
 
     const closeModal = () => {
+      isModalOpen = false;
       modal.hidden = true;
       modal.setAttribute('aria-hidden', 'true');
       document.body.style.overflow = previousBodyOverflow;
-      poller.stop();
+      stopAutoPolling();
+      testKeyInput.value = '';
       lastTrigger?.focus();
     };
 
@@ -221,10 +571,41 @@
     modal.addEventListener('keydown', event => {
       if (event.key === 'Escape') { closeModal(); return; }
       if (event.key !== 'Tab') return;
-      const focusable = [...modal.querySelectorAll('button:not(:disabled), a[href]:not([tabindex="-1"])')].filter(item => !item.closest('[hidden]'));
+      const focusable = [...modal.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href]:not([tabindex="-1"])')].filter(item => !item.closest('[hidden]') && !item.closest('.hidden'));
       if (!focusable.length) return;
       if (event.shiftKey && document.activeElement === focusable[0]) { event.preventDefault(); focusable.at(-1).focus(); }
       else if (!event.shiftKey && document.activeElement === focusable.at(-1)) { event.preventDefault(); focusable[0].focus(); }
+    });
+    window.addEventListener('pagehide', () => {
+      isModalOpen = false;
+      stopAutoPolling();
+      testKeyInput.value = '';
+    });
+
+    testForm?.addEventListener('submit', event => {
+      event.preventDefault();
+      void createTestOrder();
+    });
+    testKeyInput?.addEventListener('input', () => {
+      if (state === PAYMENT_STATES.IDLE && testDetailOverride) {
+        testDetailOverride = '';
+        renderTest();
+      }
+    });
+    testContinue?.addEventListener('click', () => {
+      if (!order || !isActivePaymentState(state)) return;
+      testDetailOverride = '正在重新查询原测试订单…';
+      renderTest();
+      void poller.pollNow();
+    });
+    testCopyButton?.addEventListener('click', async () => {
+      if (!currentCode) return;
+      try {
+        await navigator.clipboard.writeText(currentCode);
+        testCopyStatus.textContent = '已复制（测试内容）';
+      } catch {
+        testCopyStatus.textContent = '复制不可用，请手动选中';
+      }
     });
 
     document.getElementById('kg-payment-simulate-paid')?.addEventListener('click', async () => {
@@ -255,22 +636,24 @@
       window.location.reload();
     });
     copyButton?.addEventListener('click', async () => {
-      if (!currentCode || !isDevMock) return;
+      if (!currentCode || checkoutMode !== 'mock') return;
       try {
         await navigator.clipboard.writeText(currentCode);
-        copyStatus.textContent = '已复制（模拟内容）';
+        devCopyStatus.textContent = '已复制（模拟内容）';
       } catch {
-        copyStatus.textContent = '复制不可用，请手动选中';
+        devCopyStatus.textContent = '复制不可用，请手动选中';
       }
     });
 
     modal.querySelector('#kg-payment-contact')?.addEventListener('click', () => closeModal());
+    setPanels();
   }
 </script>
 <style>
   #kg-payment-modal[hidden] { display: none; }
   #kg-payment-modal:not([hidden]) { display: grid; place-items: center; }
   .kg-payment-card { max-height: calc(100dvh - 2rem); }
+  #kg-payment-test-key:disabled { background: #f8fafc; }
   @media (max-width: 639px) {
     #kg-payment-modal:not([hidden]) { align-items: end; }
     .kg-payment-card { width: calc(100% - 1rem); margin: .5rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); border-radius: 1.5rem; }

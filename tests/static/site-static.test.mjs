@@ -167,3 +167,25 @@ test('asset sizes, duplicate content, and external resource hosts are inventorie
   const largestBuildFiles = distAssets.sort((a, b) => b.bytes - a.bytes).slice(0, 5);
   console.log(`Public assets: ${assets.reduce((sum, asset) => sum + asset.bytes, 0)} bytes; top 5: ${JSON.stringify(largest)}; duplicate-content groups: ${JSON.stringify(duplicates)}. Build output: ${distAssets.reduce((sum, asset) => sum + asset.bytes, 0)} bytes; top 5: ${JSON.stringify(largestBuildFiles)}. External script/stylesheet hosts: ${[...new Set(externalRefs.map((x) => x.host))].join(', ')}`);
 });
+test('KeyGuard checkout keeps real payment disabled and excludes development Mock from production', () => {
+  const productSource = read('src/components/KeyGuardProduct.astro');
+  assert.equal((productSource.match(/data-keyguard-purchase/g) || []).length, 4, 'all four existing purchase entries should open the shared dialog');
+  assert.match(productSource, /KeyGuardPaymentModal/);
+
+  const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
+  assert.match(productHtml, /在线支付尚未接入/);
+  assert.match(productHtml, /微信联系购买 · bunny1442/);
+  assert.doesNotMatch(productHtml, /TEST ONLY|模拟扫码付款|KG-MOCK-NOT-A-REAL-LICENSE/);
+
+  const forbidden = /KG-MOCK-NOT-A-REAL-LICENSE|MOCK_ONLY_NOT_PAYABLE|模拟扫码付款|kg-payment-mock=1/;
+  const scan = (directory) => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isDirectory()) scan(target);
+      else if (/\.(?:html|js|mjs|css|json)$/i.test(entry.name)) {
+        assert.doesNotMatch(fs.readFileSync(target, 'utf8'), forbidden, `development checkout data leaked into ${path.relative(dist, target)}`);
+      }
+    }
+  };
+  scan(dist);
+});

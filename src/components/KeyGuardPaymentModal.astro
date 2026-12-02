@@ -114,7 +114,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     saveTestOrderSession,
     transitionPaymentState,
   } from '../lib/keyguard-payment/payment-flow.mjs';
-  import { TEST_ENTRY_PARAM, TEST_ORDER_AMOUNT_FEN, TEST_POLL_INTERVAL_MS, findWebTestEndpoint, isAllowedTestOrigin, testErrorMessage } from '../lib/keyguard-payment/payment-config.mjs';
+  import { TEST_ORDER_AMOUNT_FEN, TEST_POLL_INTERVAL_MS, findWebTestEndpoint, hasTestEntry, isAllowedTestOrigin, testErrorMessage } from '../lib/keyguard-payment/payment-config.mjs';
   import { createWebTestPaymentAdapter } from '../lib/keyguard-payment/web-test-adapter.mjs';
 
   const modal = document.getElementById('kg-payment-modal');
@@ -157,7 +157,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const isDevMock = import.meta.env.DEV && params.get('kg-payment-mock') === '1';
     const storage = (() => { try { return window.sessionStorage; } catch { return null; } })();
     const pendingTestSession = isDevMock ? null : restoreTestOrderSession(storage);
-    const testEntryRequested = !isDevMock && params.get(TEST_ENTRY_PARAM) === '1';
+    const testEntryRequested = !isDevMock && hasTestEntry(window.location.search, window.location.hash);
     const checkoutMode = isDevMock ? 'mock' : (testEntryRequested || pendingTestSession ? 'test' : 'normal');
     const testOriginAllowed = isAllowedTestOrigin(window.location.origin);
     const testPreviewOnly = checkoutMode === 'test' && !testOriginAllowed;

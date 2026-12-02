@@ -28,6 +28,13 @@ export function findWebTestEndpoint(endpointId) {
   return WEB_TEST_ENDPOINTS.find((endpoint) => endpoint.id === endpointId) || null;
 }
 
+export function hasTestEntry(search, hash = '') {
+  const query = new URLSearchParams(typeof search === 'string' ? search : '');
+  if (query.get(TEST_ENTRY_PARAM) === '1') return true;
+  const fragment = typeof hash === 'string' ? hash.replace(/^#/, '') : '';
+  return fragment ? new URLSearchParams(fragment).get(TEST_ENTRY_PARAM) === '1' : false;
+}
+
 export function isExpectedTestMode(mode) {
   return mode === TEST_MODE_VALUE;
 }

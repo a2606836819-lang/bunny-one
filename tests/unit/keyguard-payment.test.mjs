@@ -22,6 +22,7 @@ import {
   TEST_ORDER_AMOUNT_FEN,
   TEST_ORDER_SESSION_KEY,
   TEST_PAGE_ORIGINS,
+  hasTestEntry,
   isAllowedTestOrigin,
   isExpectedTestMode,
   testErrorMessage,
@@ -430,6 +431,23 @@ test('query accepts null licenseCode for PENDING and PAID and classifies both as
   }
   assert.equal(isActivePaymentState(PAYMENT_STATES.PAID_PENDING_DELIVERY), true);
   assert.equal(fetchFn.calls.length, 2);
+});
+
+test('test entry accepts query or fragment for query-strict static hosts', () => {
+  assert.equal(hasTestEntry('?kg-payment-test=1', ''), true);
+  assert.equal(hasTestEntry('', '#kg-payment-test=1'), true);
+  assert.equal(hasTestEntry('?foo=1', '#kg-payment-test=1'), true);
+  assert.equal(hasTestEntry('?kg-payment-test=1&x=2', '#x=1'), true);
+  for (const [search, hash] of [
+    ['?kg-payment-test=0', ''],
+    ['', '#kg-payment-test=0'],
+    ['', '#other=1'],
+    ['', ''],
+    ['?kg-payment-test%3D1', ''],
+    ['', '#kg-payment-test%3D1'],
+  ]) {
+    assert.equal(hasTestEntry(search, hash), false, `${search}${hash} should not enable test mode`);
+  }
 });
 
 test('test checkout origins are limited to the approved production pages', () => {

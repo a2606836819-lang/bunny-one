@@ -45,6 +45,8 @@ Body: {"orderId":"<orderId>","token":"<token>"}
 
 入口由负责人显式选择；创建失败后前端不自动切换入口、不自动重试。当前允许来源为 `https://bunny-10e3q3nv.maozi.io` 和 `https://bunny-one-by-one.vercel.app`；`localhost` 不在白名单内。页面来源未获允许时只显示“仅供界面预览”，禁用真实订单创建按钮，并且不恢复旧会话、不轮询、不发送订单查询请求，避免在本地误触真实联调流程。
 
+帽子云静态托管对带查询字符串的页面返回 404，因此联调入口同时支持同页 hash：`/keyguard/product/#kg-payment-test=1`。Vercel 可使用 `/keyguard/product/?kg-payment-test=1`，两种入口只影响前端模式选择，不改变来源白名单或支付接口契约。
+
 ## 三种运行模式
 
 | 模式 | 进入方式 | 行为 |

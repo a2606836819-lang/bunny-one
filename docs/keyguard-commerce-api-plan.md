@@ -34,6 +34,8 @@ Body: {"orderId":"<orderId>","token":"<token>"}
 
 查询不发送 `WEB_TEST_KEY`，也不发送 `Authorization`。响应字段：`orderId`、`status`、`mode`、`licenseCode`、`source`；前端要求返回的 `orderId` 与请求一致，且 `mode` 必须精确等于 `PAYMENT_TEST`。`licenseCode` 为 `null` 时按空授权码处理，`PENDING`、`PAID` 会继续查询原订单。
 
+错误响应不保证包含 `mode`。客户端先处理 HTTP 状态和业务错误码，仅对成功响应校验上述字段；错误响应不会触发重试、入口切换或新订单创建。
+
 ### 固定入口
 
 | ID | 地址 |

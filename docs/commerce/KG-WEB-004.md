@@ -84,6 +84,15 @@ KeyGuard 支付联调 · ¥0.01 测试交易
 
 普通模式仍为“购买 KeyGuard · ¥6.8”；测试面板继续注明正式商品售价为 ¥6.80，避免与 0.01 元测试交易混淆。
 
+### 8. KG-HO-WEB-004 补充确认
+
+支付项目确认：正常响应 `mode` 均为 `PAYMENT_TEST`；`localhost` 仅允许 Mock 与界面预览；错误响应不保证包含 `mode`；同意本轮全部最小修复。据此补充回归：
+
+- 保持 `isExpectedTestMode()` 严格相等判断；正常响应缺失 `mode`、`mode: null`、空字符串及非字符串值时均拒绝。
+- 错误响应先按 HTTP 状态与业务错误码处理，再校验成功响应契约；`403 ORIGIN_DENIED`、HTTP 200 业务错误 `TEST_ACCESS_DENIED`、`500` 无错误码和 `404 ORDER_NOT_FOUND` 均不会误报 `INVALID_TEST_RESPONSE` 或 `INVALID_ORDER_RESPONSE`。
+- 查询成功响应缺失 `mode` 时返回 `INVALID_ORDER_RESPONSE`。
+- 上述错误响应不触发重试、入口切换或新订单创建。
+
 ## 修改文件
 
 - `src/lib/keyguard-payment/payment-config.mjs`
@@ -103,11 +112,12 @@ KeyGuard 支付联调 · ¥0.01 测试交易
 执行 `npm test`：
 
 - Astro 生产构建成功，4 个页面。
-- Node 测试：**37 项通过，0 项失败**（KG-WEB-003 为 34 项，本轮新增 3 项）。
+- Node 测试：**38 项通过，0 项失败**（KG-WEB-003 为 34 项，本轮共新增 4 项）。
 - 新增测试：
   1. `PENDING`/`PAID` + `licenseCode: null` 直接查询与分类。
   2. 允许来源白名单及 localhost/协议/尾斜杠拒绝。
   3. `ORIGIN_DENIED`、`TEST_ACCESS_DENIED`、`CREATE_UNCERTAIN` 提示互不相同。
+  4. 错误响应不含 `mode` 时按 HTTP 状态与业务错误码处理，正常响应缺失或非 `PAYMENT_TEST` 模式时拒绝。
 - 既有恢复、轮询、禁止重复创建、0.01 元金额、签名、二维码及生产构建隔离测试继续通过。
 - 未进行浏览器视觉或交互测试；未访问真实接口。
 
@@ -121,4 +131,5 @@ KeyGuard 支付联调 · ¥0.01 测试交易
 ## 独立 Git 提交
 
 - 代码与文档提交：`dbff472`。
+- KG-HO-WEB-004 补充测试提交：待提交后补记。
 - 本记录随后仅补记提交编号，代码不再变化。

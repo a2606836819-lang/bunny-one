@@ -237,6 +237,10 @@ test('web test adapter rejects wrong amount, non-contract modes, missing signatu
     { signatureVerified: false },
     { qrCode: 'javascript:alert(1)' },
     { token: '' },
+    { mode: undefined },
+    { mode: null },
+    { mode: '' },
+    { mode: 42 },
   ];
   for (const overrides of invalidOrders) {
     const fetchFn = fakeFetch(() => jsonResponse(webTestOrder(overrides)));
@@ -272,6 +276,51 @@ test('web test adapter preserves order credentials from CREATE_UNCERTAIN', async
       && error.orderId === 'order-uncertain' && error.token === 'token-uncertain',
   );
   assert.equal(fetchFn.calls.length, 1);
+});
+
+test('error responses are handled by HTTP status and business codes before the mode contract', async () => {
+  const cases = [
+    {
+      name: 'create origin denied',
+      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      body: { error: 'ORIGIN_DENIED' },
+      response: { ok: false, status: 403 },
+      expectedCode: 'ORIGIN_DENIED',
+    },
+    {
+      name: 'create business error on HTTP 200',
+      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      body: { error: { code: 'TEST_ACCESS_DENIED' } },
+      response: { ok: true, status: 200 },
+      expectedCode: 'TEST_ACCESS_DENIED',
+    },
+    {
+      name: 'create server failure without an error code',
+      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      body: {},
+      response: { ok: false, status: 500 },
+      expectedCode: 'INTERNAL_ERROR',
+    },
+    {
+      name: 'query missing order',
+      call: (adapter) => adapter.getOrderStatus({ orderId: 'order-100', token: 'query-token-100', endpointId: 'primary' }),
+      body: { error: 'ORDER_NOT_FOUND' },
+      response: { ok: false, status: 404 },
+      expectedCode: 'ORDER_NOT_FOUND',
+    },
+  ];
+
+  for (const { name, call, body, response, expectedCode } of cases) {
+    assert.equal('mode' in body, false, `${name} fixture must not contain mode`);
+    const fetchFn = fakeFetch(() => jsonResponse(body, response));
+    const adapter = createWebTestPaymentAdapter({ fetchFn });
+    await assert.rejects(
+      call(adapter),
+      (error) => error instanceof WebTestApiError && error.code === expectedCode,
+      name,
+    );
+    assert.equal(fetchFn.calls.length, 1, `${name} must not retry`);
+  }
 });
 
 test('web test adapter rejects invalid local access input without sending a request', async () => {
@@ -332,6 +381,18 @@ test('web test order query sends no access key and validates the original order'
   }));
   const wrongModeAdapter = createWebTestPaymentAdapter({ fetchFn: wrongModeFetch });
   await assert.rejects(wrongModeAdapter.getOrderStatus({
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'backup',
+  }), /INVALID_ORDER_RESPONSE/);
+
+  const missingModeFetch = fakeFetch(() => jsonResponse({
+    orderId: 'order-100',
+    status: 'PAID',
+    licenseCode: '',
+  }));
+  const missingModeAdapter = createWebTestPaymentAdapter({ fetchFn: missingModeFetch });
+  await assert.rejects(missingModeAdapter.getOrderStatus({
     orderId: 'order-100',
     token: 'query-token-100',
     endpointId: 'backup',

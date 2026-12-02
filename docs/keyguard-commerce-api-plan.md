@@ -43,7 +43,7 @@ Body: {"orderId":"<orderId>","token":"<token>"}
 | `primary` | `https://bunny-10e3q3nv.maozi.io` |
 | `backup` | `https://keyguard-pay-test.a2606836819.workers.dev` |
 
-入口由负责人显式选择；创建失败后前端不自动切换入口、不自动重试。当前允许来源为 `https://bunny-10e3q3nv.maozi.io` 和 `https://bunny-one-by-one.vercel.app`；`localhost` 不在白名单内。页面来源未获允许时会显示“仅供界面预览”提示并禁用真实订单创建按钮，避免在本地误创建订单。
+入口由负责人显式选择；创建失败后前端不自动切换入口、不自动重试。当前允许来源为 `https://bunny-10e3q3nv.maozi.io` 和 `https://bunny-one-by-one.vercel.app`；`localhost` 不在白名单内。页面来源未获允许时只显示“仅供界面预览”，禁用真实订单创建按钮，并且不恢复旧会话、不轮询、不发送订单查询请求，避免在本地误触真实联调流程。
 
 ## 三种运行模式
 

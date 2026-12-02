@@ -58,7 +58,7 @@ export function isAllowedTestOrigin(origin) {
 testCreateButton.disabled = formDisabled || !testOriginAllowed;
 ```
 
-来源只做精确匹配，协议、端口、尾斜杠或大小写不一致均视为未授权。查询恢复逻辑不变；限制目标是禁止在该环境创建新订单。
+来源只做精确匹配，协议、端口、尾斜杠或大小写不一致均视为未授权。非白名单来源只显示界面预览：不创建订单，也不恢复或查询真实测试订单，不发送任何创建/查询请求。
 
 ### 5. 异常提示区分
 
@@ -70,7 +70,8 @@ testCreateButton.disabled = formDisabled || !testOriginAllowed;
 
 ### 6. 原订单恢复与禁止自动重下单
 
-- 保留 `sessionStorage` 恢复、3 秒轮询、single-flight、5 分钟窗口和“继续查询原订单”。
+- 允许来源保留 `sessionStorage` 恢复、3 秒轮询、single-flight、5 分钟窗口和“继续查询原订单”。
+- 非白名单来源不恢复旧会话，不启动轮询，也不发送订单查询请求。
 - 未增加任何自动重试或自动切换入口路径。
 - 创建入口仍只在 `IDLE` 状态可用。
 
@@ -92,6 +93,15 @@ KeyGuard 支付联调 · ¥0.01 测试交易
 - 错误响应先按 HTTP 状态与业务错误码处理，再校验成功响应契约；`403 ORIGIN_DENIED`、HTTP 200 业务错误 `TEST_ACCESS_DENIED`、`500` 无错误码和 `404 ORDER_NOT_FOUND` 均不会误报 `INVALID_TEST_RESPONSE` 或 `INVALID_ORDER_RESPONSE`。
 - 查询成功响应缺失 `mode` 时返回 `INVALID_ORDER_RESPONSE`。
 - 上述错误响应不触发重试、入口切换或新订单创建。
+
+### 9. D1 核查与 localhost 收口
+
+支付项目完成 D1 实际核查，确认此前 localhost 联调失败未产生订单、未占用库存。本轮据此完成 localhost 收口：
+
+- 非白名单来源即使存在旧测试会话，也不恢复订单、不启动轮询、不发送查询请求，只显示“仅供界面预览”。
+- 创建入口在按钮禁用之外仍有提交守卫，未授权来源不会触达创建接口。
+- 静态回归锁定恢复、轮询、查询和创建四条路径的来源限制。
+- 未修改支付后端、D1、CORS 或库存；剩余一份模拟授权库存未使用，保留给负责人最终验收。
 
 ## 修改文件
 
@@ -132,4 +142,5 @@ KeyGuard 支付联调 · ¥0.01 测试交易
 
 - 代码与文档提交：`dbff472`。
 - KG-HO-WEB-004 补充测试提交：`c09f8f3`。
+- D1 核查与 localhost 收口提交：待提交后补记。
 - 本记录随后仅补记提交编号，代码不再变化。

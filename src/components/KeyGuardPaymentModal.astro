@@ -274,6 +274,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
     const startAutoPolling = () => {
       if (!order || !isModalOpen || order.reviewRequired || !isActivePaymentState(state)) return;
+      if (!testOriginAllowed) return;
       const remaining = autoPollingRemainingMs(order.createdAt, Date.now());
       clearPollDeadline();
       if (remaining <= 0) {
@@ -439,6 +440,12 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
     const restoreTestOrder = () => {
       if (!pendingRestore) return false;
+      if (!testOriginAllowed) {
+        pendingRestore = null;
+        testDetailOverride = '当前环境仅供界面预览，不会查询或创建真实订单。';
+        renderTest();
+        return true;
+      }
       order = { ...pendingRestore };
       pendingRestore = null;
       stopAutoPolling();
@@ -521,6 +528,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
     const testPollHandler = async () => {
       if (!order || !isModalOpen || order.reviewRequired) return;
+      if (!testOriginAllowed) return;
       const result = await webTestApi.getOrderStatus({
         orderId: order.orderId,
         token: order.token,

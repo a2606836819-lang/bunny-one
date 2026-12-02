@@ -192,6 +192,9 @@ test('KeyGuard checkout keeps normal sales offline and isolates test mode', () =
   assert.match(modalSource, /id="kg-payment-test-origin"/);
   assert.match(modalSource, /当前环境仅供界面预览/);
   assert.match(modalSource, /testCreateButton\.disabled = formDisabled \|\| !testOriginAllowed/);
+  assert.match(modalSource, /if \(!testOriginAllowed\) \{\s*pendingRestore = null;/, 'preview origins must not restore real test orders');
+  assert.equal((modalSource.match(/if \(!testOriginAllowed\) return;/g) || []).length, 2, 'preview origins must not start polling or query orders');
+  assert.match(modalSource, /当前环境仅供界面预览，不会查询或创建真实订单。/);
 
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
   assert.match(productHtml, /在线支付尚未接入/);

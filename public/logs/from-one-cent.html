@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>从一分钱开始 — NORTHSTAR LAB · KG-LOG-001</title>
+<link rel="stylesheet" href="/styles/learning-logs.css">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  html, body { background:#FFFFFF; color:#1D1D1F; -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+  body { font-feature-settings: "kern" 1, "liga" 1; }
+
+  #progress { position:fixed; top:0; left:0; height:2px; width:0%; background:#1D1D1F; z-index:60; transition: width .08s linear; }
+
+  .reveal { opacity:0; transform: translateY(10px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1); }
+  .reveal.on { opacity:1; transform:none; }
+
+  .prose p { font-size: 17px; line-height: 1.78; color:#2C2C2E; letter-spacing:-0.005em; margin-bottom:1.3em; }
+  .prose p:last-child { margin-bottom: 0; }
+  .prose p .tag {
+    font-family:"SF Mono","JetBrains Mono",monospace; font-size:.82em;
+    padding:.08em .38em; border-radius:4px;
+    background:#F5F5F7; border:1px solid #E5E5EA; color:#1D1D1F; white-space:nowrap;
+  }
+  @media (max-width: 640px) { .prose p { font-size: 16px; line-height: 1.72; } }
+
+  .chap-num { font-family:"SF Mono","JetBrains Mono",monospace; font-size:12px; letter-spacing:.08em; color:#86868B; }
+
+  .hr { height:1px; background:#E5E5EA; }
+  .hr-light { height:1px; background:#F2F2F7; }
+
+  .spec-card { background:#F5F5F7; border:1px solid #E5E5EA; border-radius:14px; }
+
+  .spec-table { width:100%; border-collapse: collapse; font-size:13px; }
+  .spec-table th {
+    text-align:left; font-family:"SF Mono","JetBrains Mono",monospace;
+    font-size:11px; font-weight:500; letter-spacing:.06em; text-transform:uppercase;
+    color:#86868B; padding:12px 16px; background:#FAFAFA; border-bottom:1px solid #E5E5EA;
+  }
+  .spec-table td { padding:12px 16px; border-bottom:1px solid #F2F2F7; color:#2C2C2E; vertical-align: top; }
+  .spec-table tr:last-child td { border-bottom: none; }
+
+  .toc-link { transition: color .15s; }
+  .toc-link:hover { color:#1D1D1F; }
+
+  ::-webkit-scrollbar { width:6px; height:6px; }
+  ::-webkit-scrollbar-thumb { background:#D2D2D7; border-radius:9999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+</head>
+<body class="selection:bg-ink selection:text-white">
+
+<div id="progress"></div>
+
+<!-- ================= Header ================= -->
+<header class="sticky top-0 z-50 bg-white/85 backdrop-blur-md border-b border-line">
+  <div class="max-w-5xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 min-w-0">
+      <a href="#top" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-2 h-2 rounded-full bg-ink"></span>
+        <span class="font-mono text-[11px] font-semibold tracking-[0.14em] uppercase text-ink">NORTHSTAR LAB</span>
+      </a>
+      <span class="text-line hidden sm:inline">/</span>
+      <span id="nav-label" class="font-mono text-[11px] text-mute truncate hidden sm:inline">KG-LOG-001</span>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="toc-btn" type="button" class="text-[12px] text-sub hover:text-ink px-2.5 py-1.5 rounded-md hover:bg-card transition-colors flex items-center gap-1.5">
+        目录
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h10"/></svg>
+      </button>
+      <div class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-line text-[10.5px] font-mono text-sub">
+        <span class="w-1.5 h-1.5 rounded-full bg-ok"></span>
+        TEST LOOP VERIFIED
+      </div>
+    </div>
+  </div>
+
+  <div id="toc" class="hidden border-t border-line bg-white/95 backdrop-blur-md">
+    <div class="max-w-5xl mx-auto px-5 sm:px-8 py-5">
+      <div class="flex items-center justify-between mb-3">
+        <span class="font-mono text-[10.5px] uppercase tracking-[0.14em] text-mute">CHAPTER INDEX · 01 — 15 & APPENDIX</span>
+        <button id="toc-close" class="text-[12px] text-mute hover:text-ink">关闭</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-1.5 text-[13px]">
+        <a href="#c01" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">01</span>软件做完了，然后呢？</a>
+        <a href="#c02" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">02</span>给自己设定一些限制</a>
+        <a href="#c03" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">03</span>以为贴个收款码就行</a>
+        <a href="#c04" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">04</span>从零认识 Serverless</a>
+        <a href="#c05" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">05</span>第一笔一分钱订单</a>
+        <a href="#c06" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">06</span>钱付了，服务器却不知道</a>
+        <a href="#c07" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">07</span>不把希望寄托在唯一一条路上</a>
+        <a href="#c08" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">08</span>走向一套有状态的系统</a>
+        <a href="#c09" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">09</span>把复杂问题拆成两个简单问题</a>
+        <a href="#c10" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">10</span>转折：等待已久的支付通知</a>
+        <a href="#c11" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">11</span>V0.3.0：真正的自动化交付</a>
+        <a href="#c12" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">12</span>我学到了什么？</a>
+        <a href="#c13" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">13</span>关于 AI 协作开发</a>
+        <a href="#c14" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">14</span>阶段完成，而非项目结束</a>
+        <a href="#c15" class="toc-link py-1 text-sub truncate"><span class="font-mono text-mute mr-2 text-[11px]">15</span>结语：一分钱之外</a>
+        <a href="#appendix" class="toc-link py-1 text-ink truncate"><span class="font-mono text-mute mr-2 text-[11px]">APX</span>交接单与授权库存协议</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ================= Hero ================= -->
+  <section class="pt-16 pb-16 sm:pt-24 sm:pb-20">
+    <div class="max-w-[1680px] mx-auto px-5 sm:px-8">
+      <div class="font-mono text-[11px] tracking-[0.14em] uppercase text-mute mb-6 flex flex-wrap gap-x-3 gap-y-1">
+        <span>NORTHSTAR LAB</span><span>·</span>
+        <span>ENGINEERING LOG</span><span>·</span>
+        <span>2026.11.30 — 12.02</span>
+      </div>
+
+      <h1 class="text-[34px] sm:text-[52px] leading-[1.12] font-semibold tracking-tight text-ink mb-6">
+        从一分钱开始。<br />
+        <span class="text-sub font-normal">独立开发者的第一套自动化支付系统</span>
+      </h1>
+
+      <p class="text-[16px] sm:text-[18px] text-sub leading-relaxed max-w-[1200px] mb-10">
+        2026 年 12 月 2 日，KeyGuard 第一次在真实付款之后自动发出了授权码。码还是模拟的，但这是这套系统跑通的第一个里程碑。
+      </p>
+
+      <div class="spec-card p-6 sm:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-6 lg:border-r lg:border-line lg:pr-8">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-mono text-[10.5px] tracking-[0.14em] uppercase text-mute">THE FIRST AUTOMATED TRANSACTION</span>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white border border-line font-mono text-[10.5px] text-ok">
+                <span class="w-1.5 h-1.5 rounded-full bg-ok"></span>DELIVERED
+              </span>
+            </div>
+            <div class="flex items-baseline gap-2 my-2">
+              <span class="font-mono text-[22px] sm:text-[26px] text-mute">¥</span>
+              <span class="font-mono text-[64px] sm:text-[80px] font-semibold tracking-tight text-ink leading-none">0.01</span>
+            </div>
+            <p class="text-[13px] text-sub leading-relaxed mt-3">
+              一笔真实扫码付款，跑通了「下单 → 支付 → 异步回调 → 扣减库存 → 前端出码」的完整链路。
+            </p>
+          </div>
+
+          <div class="lg:col-span-6 grid grid-cols-3 gap-3">
+            <div class="bg-white border border-line rounded-lg p-4">
+              <div class="font-mono text-[18px] sm:text-[20px] font-semibold text-ink">V0.3.0</div>
+              <div class="text-[11.5px] text-sub mt-1">当前迭代</div>
+              <div class="font-mono text-[10.5px] text-mute mt-0.5">闭环验证版</div>
+            </div>
+            <div class="bg-white border border-line rounded-lg p-4">
+              <div class="font-mono text-[18px] sm:text-[20px] font-semibold text-ink">82<span class="text-[12px] text-mute ml-0.5">ms</span></div>
+              <div class="text-[11.5px] text-sub mt-1">回调处理</div>
+              <div class="font-mono text-[10.5px] text-mute mt-0.5">HTTP 200</div>
+            </div>
+            <div class="bg-white border border-line rounded-lg p-4">
+              <div class="font-mono text-[18px] sm:text-[20px] font-semibold text-ink">02</div>
+              <div class="text-[11.5px] text-sub mt-1">核心数据表</div>
+              <div class="font-mono text-[10.5px] text-mute mt-0.5">orders / licenses</div>
+            </div>
+            <div class="col-span-3 bg-white/70 border border-line rounded-lg px-4 py-3 text-[12px] text-sub leading-relaxed">
+              <span class="font-medium text-ink">当前进度：</span>测试商户 + 模拟授权码已跑通。KeyGuard 尚未正式开卖。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-10 pt-6 border-t border-line flex flex-wrap items-center justify-between gap-3 text-[12px] text-mute font-mono">
+        <div>LOG ID · KG-LOG-001</div>
+        <div>作者 · 一川工</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="hr"></div>
+
+  <!-- ================= Body ================= -->
+  <article class="py-14 sm:py-20">
+    <div class="max-w-[1400px] mx-auto px-5 sm:px-8 prose">
+
+      <!-- CH 01 -->
+      <section id="c01" class="scroll-mt-24 mb-20 reveal" data-ch="01 · 软件做完了，然后呢？">
+        <div class="chap-num mb-2">01 / THE BEGINNING</div>
+        <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">软件做完了，然后呢？</h2>
+        <p>KeyGuard 功能做完、准备发布那天，我以为剩下的事就是做个产品页，放上安装包下载链接，再挂一个购买按钮。</p>
+        <p>脑子里想的画面挺具体的——就像街边小摊贴的那张微信收款码。用户扫码，钱到账，交易完成。</p>
+        <p>真动手做才发现完全不是这回事。网页不知道用户到底付没付钱。</p>
+        <p>这一条就把我难住了很久。用户点完付款、扫了码、走了，网页上那个"已支付"的钩子，凭什么自己变成绿色？要么我每隔几秒手动去后台对一遍账，要么就得搭一套能自动确认收款的系统。前一种，对一款定价 <span class="tag">6.80</span> 元的软件来说根本不可能维持。</p>
+        <p>我以为的"购买按钮"，后来变成了一整套支付后端。</p>
+      </section>
+
+      <!-- CH 02 -->
+      <section id="c02" class="scroll-mt-24 mb-20 reveal" data-ch="02 · 给自己设定一些限制">
+        <div class="chap-num mb-2">02 / CONSTRAINTS</div>
+        <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">给自己设定一些限制</h2>
+        <p>在写第一行支付代码之前，我先给自己列了几条规矩：</p>
+
+        <ul class="not-prose my-8 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">01</span><span>不购买传统云服务器</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">02</span><span>尽可能降低固定运营成本</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">03</span><span>不需要用户注册账号</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">04</span><span>不搭建在线授权验证服务器</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">05</span><span>不依赖人工确认收款</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">06</span><span>不使用个人收款码挂机监听等非正规方案</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">07</span><span>支付密钥与软件签发私钥必须保持安全隔离</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 bg-card border border-line rounded-lg text-[13.5px] text-ink">
+            <span class="font-mono text-[11px] text-mute mt-0.5">08</span><span>结构上留出余地，能服务于未来的其他产品</span>
+          </li>
+        </ul>
+
+        <p>这些限制不是为了给自己找麻烦。作为独立开发者，我无法预估软件能带来多少收入，所以在还没见到第一笔回头钱之前，不想先背上一套复杂系统的维护费用。</p>
+        <p>先把一个能完整跑起来的商业模型搭出来，再慢慢往上加东西。</p>
+        <p>技术应该服务于产品，而不是反过来。</p>
+      </section>
+
+      <!-- CH 03 -->
+      <section id="c03" class="scroll-mt-24 mb-20 reveal" data-ch="03 · 以为贴个收款码就行">
+        <div class="chap-num mb-2">03 / FINDING A GATEWAY</div>
+        <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">以为贴个收款码就行</h2>
+        <p>一开始我以为接入支付宝或者微信支付是件很成熟的事，照着文档调调接口就行。</p>
+        <p>真正去查资料才发现，对个人开发者来说，难的不是写接口，是找到一个允许自己用的口子。</p>
+        <p>我先试了支付宝的 AI 付。名字里带着 AI，感觉上是给独立开发者准备的。查了文档，不支持我要的场景——至少不支持一个没有营业执照、没有备案的个人开发者卖桌面软件。</p>
+        <p>又试了几个。微信 Native 支付卡在商户主体，第三方聚合支付有的卡在备案，有的虽然能收钱但规则上不适合卖 Windows 桌面软件。中间还认真考虑过直接挂自动发卡平台——但那样购买页和交付体验全得跟着平台的节奏走，做不成我想要的流程。</p>
+        <p>折腾来折腾去，最后才落在虎皮椒。它提供能直接用来开发的测试接口，让我能在正式商户下来之前，先把整套技术链路跑一遍。</p>
+        <p>选完之后我才意识到，写支付最难的从来不是写代码，是找到一个允许你写代码的口子。</p>
+      </section>
+
+      <!-- CH 04 -->
+      <section id="c04" class="scroll-mt-24 mb-12 reveal" data-ch="04 · 从零认识 Serverless">
+        <div class="chap-num mb-2">04 / SERVERLESS</div>
+        <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">从零认识 Serverless</h2>
+        <p>为了不买服务器，我选了 Cloudflare Workers。</p>
+        <p>在这之前，我对后端的理解非常模糊。知道网页能发请求，知道程序能处理数据，但一个跑在云端的后台到底怎么跟网站、支付平台、数据库配合工作，我没亲手搭过。</p>
+        <p>Workers 用起来意外地直接——把处理 HTTP 请求的代码写上去，部署，就能跑。不用买服务器，不用装系统，不用维护进程。</p>
+        <p>但"能跑"和"能收钱"之间，差了不止一个版本。现在回头看，光这个简易收款平台我就搭了不下四五个版本。每一版都是因为发现了前一版处理不了的东西：</p>
+
+        <aside class="not-prose my-8 pl-4 border-l border-dashed border-line">
+          <div class="font-mono text-[10.5px] text-mute uppercase tracking-wider mb-2">简易收款平台 · 迭代痕迹</div>
+          <div class="space-y-1 font-mono text-[11.5px] text-sub">
+            <div class="flex gap-3"><span class="text-mute w-16">v0.0.1</span><span>只生成二维码</span></div>
+            <div class="flex gap-3"><span class="text-mute w-16">v0.0.2</span><span>加入主动查单</span></div>
+            <div class="flex gap-3"><span class="text-mute w-16">v0.0.3</span><span>接入 D1 数据库</span></div>
+            <div class="flex gap-3"><span class="text-mute w-16">v0.0.4</span><span>接回调 + 反向代理</span></div>
+            <div class="flex gap-3"><span class="text-ink font-medium w-16">v0.3.0</span><span class="text-ink">完整闭环</span></div>
+          </div>
+        </aside>
+
+        <p>每个版本写的时候都以为自己这次应该对了，测下去还是发现哪里漏了。</p>
+        <p>现在这套架构看起来干净，是因为前面几版全都被推翻过。</p>
+      </section>
+
+      <!-- FIGURE 01 -->
+      <figure class="not-prose my-12 sm:my-16">
+        <div class="max-w-[1680px] mx-auto rounded-xl bg-card border border-line p-6 sm:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-5 mb-6 border-b border-line">
+            <div>
+              <div class="font-mono text-[10.5px] tracking-[0.14em] uppercase text-mute">FIGURE 01 · SYSTEM TOPOLOGY</div>
+              <div class="text-[16px] sm:text-[17px] font-semibold text-ink mt-1">KeyGuard 自动支付与离线交付系统架构</div>
+            </div>
+            <div class="font-mono text-[11px] text-mute">V0.3.0</div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="space-y-3">
+              <div class="font-mono text-[10.5px] text-mute uppercase tracking-wider">01 / 用户端</div>
+              <div class="bg-white border border-line rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-1">
+                  <div class="text-[13px] font-semibold text-ink">北辰实验室官网</div>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-sub">Static</span>
+                </div>
+                <p class="text-[11.5px] text-sub leading-relaxed">下单、展示付款码，每 3 秒轮询一次自有后端。</p>
+              </div>
+              <div class="bg-white border border-line rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-1">
+                  <div class="text-[13px] font-semibold text-ink">KeyGuard 客户端</div>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-sub">Offline</span>
+                </div>
+                <p class="text-[11.5px] text-sub leading-relaxed">内置 Ed25519 公钥，断网环境下本地验证授权码。</p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="font-mono text-[10.5px] text-mute uppercase tracking-wider">02 / 边缘后端</div>
+              <div class="bg-white border border-line rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-1">
+                  <div class="text-[13px] font-semibold text-ink">Cloudflare Workers</div>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-ok">Core</span>
+                </div>
+                <p class="text-[11.5px] text-sub leading-relaxed">下单算签名、接回调、验签后事务分配授权码（82ms）。</p>
+              </div>
+              <div class="bg-white border border-line rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-1">
+                  <div class="text-[13px] font-semibold text-ink">Cloudflare D1</div>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-sub">SQL</span>
+                </div>
+                <p class="text-[11.5px] text-sub leading-relaxed">orders / licenses 两张表，负责锁库存和账本。</p>
+              </div>
+            </div>
+
+            <div class="space-y-3">
+              <div class="font-mono text-[10.5px] text-mute uppercase tracking-wider">03 / 支付与签发</div>
+              <div class="bg-white border border-line rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-1">
+                  <div class="text-[13px] font-semibold text-ink">虎皮椒 + 帽子云</div>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-sub">Relay</span>
+                </div>
+                <p class="text-[11.5px] text-sub leading-relaxed">真实扫码收款；帽子云反向代理把回调稳定转给 Workers。</p>
+              </div>
+              <div class="bg-white border border-line rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-1">
+                  <div class="text-[13px] font-semibold text-ink">本地签发工具</div>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-warn">Air-Gapped</span>
+                </div>
+                <p class="text-[11.5px] text-sub leading-relaxed">Ed25519 私钥只在本地，云端只导入签好的授权码结果。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption class="max-w-[1680px] mx-auto mt-3 px-1 font-mono text-[11px] text-mute">FIGURE 01 · 用户端不碰密钥，后端不碰私钥。</figcaption>
+      </figure>
+
+      <div class="max-w-[1400px] mx-auto prose">
+        <!-- CH 05 -->
+        <section id="c05" class="scroll-mt-24 mb-20 reveal" data-ch="05 · 第一笔一分钱订单">
+          <div class="chap-num mb-2">05 / FIRST TRANSACTION</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">第一笔一分钱订单</h2>
+          <p>支付开发第一阶段是创建一笔能真实付款的订单。为此开始啃一批以前没实际用过的东西：API、HTTP 请求、JSON、商户编号、环境变量、数字签名、异步回调。</p>
+          <p>支付请求不是简单地把金额告诉平台。后端要按接口规范拼参数，用商户密钥算签名，再发过去让网关校验。中间还踩了 Workers 环境的坑，本地写得好好的请求配置，部署上去直接报错。翻日志、改请求方式，代码才终于拿到一张支付二维码。</p>
+          <p>第一次手机扫自己网页上的码，付掉 <span class="tag">0.01</span> 元的时候，确实有点具体的高兴。一分钱不多，但意味着我写的代码第一次跟现实里的钱产生了关系。</p>
+          <p>很快我就发现，付款成功只是开始。</p>
+        </section>
+
+        <!-- CH 06 -->
+        <section id="c06" class="scroll-mt-24 mb-12 reveal" data-ch="06 · 钱付了，服务器却不知道">
+          <div class="chap-num mb-2">06 / CALLBACK PROBLEM</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">最棘手的问题：钱付了，服务器却不知道</h2>
+          <p>用户付完款之后，支付平台得主动往我的服务器发一条异步通知，告诉后台"这单结了"。这条通知叫支付回调。</p>
+          <p>理论上很简单：付钱 → 通知 → 确认 → 发码。</p>
+          <p>一测就卡住了。手机上扣款成功，后台半天没动静。去支付平台看回调日志——连接超时。</p>
+          <p>最开始我以为是代码问题，翻 Worker 日志，一切正常。又以为是回调地址填错了，反复核对，也没错。换网络、换时段、换请求方式，全超时。</p>
+          <p>到最后才想到一个之前不太愿意承认的可能：可能是墙的问题。Cloudflare Workers 的默认测试域名，在国内部分网络下访问不稳定。支付平台从国内机房发出的 POST 请求，经常在半路就丢包了。</p>
+          <p>一旦这个判断成立，路就只剩一条——找个国内能稳定访问的入口，让回调先进来，再转给 Workers。</p>
+          <p>我用手头的帽子云搭了一个 HTTPS 反向代理。先测通了 GET，再测通了 POST，最后把真实回调地址切到代理入口。中间反复试了好几轮，一度以为通了，真实付款之后还是没动静。</p>
+          <p>那两天我就在两个后台之间来回刷日志。每一步都不报错，整条链路就是不响。没报错最难查。</p>
+        </section>
+      </div>
+
+      <!-- FIGURE 02 -->
+      <figure class="not-prose my-12 sm:my-16">
+        <div class="max-w-[1680px] mx-auto rounded-xl bg-card border border-line p-6 sm:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-5 mb-6 border-b border-line">
+            <div>
+              <div class="font-mono text-[10.5px] tracking-[0.14em] uppercase text-mute">FIGURE 02 · CALLBACK ROUTING</div>
+              <div class="text-[16px] sm:text-[17px] font-semibold text-ink mt-1">回调链路对比：直连超时 vs 反向代理转发</div>
+            </div>
+            <div class="font-mono text-[11px] text-mute">DEC 02 · 真实付款验证</div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="bg-white border border-line rounded-lg p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded border border-red-200 bg-red-50 text-bad">方案 A · 直连</span>
+                  <span class="text-[12px] text-sub">支付平台直接请求 Workers 默认测试域名</span>
+                </div>
+                <span class="font-mono text-[11px] font-medium text-bad">CONNECTION TIMEOUT</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                <div class="bg-card border border-line rounded-lg px-3 py-2.5 text-[11.5px]">
+                  <div class="font-semibold text-ink">虎皮椒支付网关</div>
+                  <div class="font-mono text-[10.5px] text-mute mt-0.5">POST notify_url</div>
+                </div>
+                <div class="flex items-center justify-center py-1">
+                  <div class="w-full flex items-center gap-1.5">
+                    <div class="h-px flex-1 bg-red-300"></div>
+                    <span class="font-mono text-[10.5px] text-bad px-2 py-0.5 rounded bg-red-50 border border-red-200 whitespace-nowrap">丢包 / 超时</span>
+                    <div class="h-px flex-1 bg-red-300"></div>
+                  </div>
+                </div>
+                <div class="bg-card border border-line rounded-lg px-3 py-2.5 text-[11.5px] opacity-70">
+                  <div class="font-semibold text-ink">Workers (*.workers.dev)</div>
+                  <div class="font-mono text-[10.5px] text-bad mt-0.5">收不到回调 · 订单停在 PENDING</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-white border border-ink/25 rounded-lg p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-[10.5px] font-semibold px-2 py-0.5 rounded border border-emerald-200 bg-emerald-50 text-ok">方案 B · 反向代理中转</span>
+                  <span class="text-[12px] text-sub">通过帽子云 HTTPS 入口转发至 Workers</span>
+                </div>
+                <span class="font-mono text-[11px] font-semibold text-ok">HTTP 200 · 82ms</span>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center">
+                <div class="bg-card border border-line rounded-lg px-3 py-2.5 text-[11.5px]">
+                  <div class="font-semibold text-ink">虎皮椒</div>
+                  <div class="font-mono text-[10.5px] text-mute mt-0.5">真实付款触发</div>
+                </div>
+                <div class="text-center font-mono text-[10.5px] text-ok">─ HTTPS POST ─&gt;</div>
+                <div class="bg-card border border-line rounded-lg px-3 py-2.5 text-[11.5px]">
+                  <div class="font-semibold text-ink">帽子云代理</div>
+                  <div class="font-mono text-[10.5px] text-sub mt-0.5">国内稳定节点</div>
+                </div>
+                <div class="text-center font-mono text-[10.5px] text-ok">─ Relay ─&gt;</div>
+                <div class="bg-emerald-50/60 border border-emerald-200 rounded-lg px-3 py-2.5 text-[11.5px]">
+                  <div class="font-semibold text-ink">Workers</div>
+                  <div class="font-mono text-[10.5px] text-ok mt-0.5">验签通过 · 82ms</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <figcaption class="max-w-[1680px] mx-auto mt-3 px-1 font-mono text-[11px] text-mute">FIGURE 02 · 同一个回调，两条路径，两种结果。</figcaption>
+      </figure>
+
+      <div class="max-w-[1400px] mx-auto prose">
+        <!-- CH 07 -->
+        <section id="c07" class="scroll-mt-24 mb-20 reveal" data-ch="07 · 不把希望寄托在唯一一条路上">
+          <div class="chap-num mb-2">07 / DEFENSIVE QUERY</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">不把希望寄托在唯一一条路上</h2>
+          <p>等不来通知，那就反过来——我主动去问支付平台：这笔单到底付了没有？</p>
+          <p>主动查单的思路很快验证了：没付款时能查到 <span class="tag">WP</span>（待支付），扫码付完之后能查到 <span class="tag">OD</span>（已支付）。</p>
+          <p>但紧接着又冒出一个新问题。官方文档说查询响应里会带签名字段，可我实际拿到的 JSON 里根本没有。一开始我以为是自己的验签算法写错了，加大日志、比对付款前后的响应，才确认——至少当前这个测试接口，查单响应确实不带签名，金额字段的格式也跟文档不一样。</p>
+          <p>文档是重要参考，但真正跑出来的数据才算数。</p>
+          <p>既然查单响应没法验签，我就不能拿一个"返回 OD"的响应直接发码。所以主动查单只作为辅助诊断保留，真正能触发交付的，还是严格卡在带签名校验的异步回调上。</p>
+          <p>在钱这件事上，安全和正确比功能表面上完整重要。</p>
+        </section>
+
+        <!-- CH 08 -->
+        <section id="c08" class="scroll-mt-24 mb-12 reveal" data-ch="08 · 走向一套有状态的系统">
+          <div class="chap-num mb-2">08 / STATEFUL SYSTEM</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">从一个接口，走向一套有状态的系统</h2>
+          <p>前几版代码只能创建订单、生成二维码、查状态，根本没把订单真正存下来。程序能跟支付平台说话，但记不住谁下过单、哪笔付了、哪个码发给谁了。</p>
+          <p>我引入了 Cloudflare D1，建了两张核心表。<span class="tag">orders</span> 记订单号、金额、支付状态、网关流水号、交付状态；<span class="tag">licenses</span> 存预先签好的一批授权码、出售状态、绑在哪笔订单上。</p>
+          <p>又给每笔订单单独生成一串查询凭证——防止有人靠猜订单号就把别人的码拿走。</p>
+          <p>接着加了库存预留：用户下单时，先从库里挑一份空闲授权锁住，避免两个人同时买、把同一份卖重。收到可信回调后，再用事务把订单状态和库存状态一次性更新。同一笔订单收到重复回调，也不应该重复发码。</p>
+          <p>以前写本地软件，从来没认真想过事务、并发、幂等这些事。现在被一笔一笔钱逼着，全得搞明白。</p>
+        </section>
+      </div>
+
+      <!-- FIGURE 03 -->
+      <figure class="not-prose my-12 sm:my-16">
+        <div class="max-w-[1680px] mx-auto rounded-xl bg-card border border-line p-6 sm:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-5 mb-6 border-b border-line">
+            <div>
+              <div class="font-mono text-[10.5px] tracking-[0.14em] uppercase text-mute">FIGURE 03 · D1 INVENTORY STATE</div>
+              <div class="text-[16px] sm:text-[17px] font-semibold text-ink mt-1">licenses 表在三种状态下的取值</div>
+            </div>
+            <div class="font-mono text-[11px] text-mute">UNIQUE(order_id) · IDEMPOTENT</div>
+          </div>
+
+          <div class="overflow-x-auto rounded-lg bg-white border border-line">
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>license_id</th>
+                  <th>license_code</th>
+                  <th>status</th>
+                  <th>order_id</th>
+                  <th>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-mono text-mute">lic_01</td>
+                  <td class="font-mono text-ink">DEMO-KEYGUARD-0001</td>
+                  <td><span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-card border border-line text-sub">SOLD</span></td>
+                  <td class="font-mono text-sub text-[12px]">ORD_20261201_MOCK</td>
+                  <td class="text-[12px] text-mute">V0.2.0 模拟订单已消耗</td>
+                </tr>
+                <tr class="bg-emerald-50/30">
+                  <td class="font-mono text-mute">lic_02</td>
+                  <td class="font-mono text-ink font-medium">DEMO-KEYGUARD-0002</td>
+                  <td><span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-ok">SOLD</span></td>
+                  <td class="font-mono text-sub text-[12px]">ORD_20261202_009</td>
+                  <td class="text-[12px] text-sub">V0.3.0 真实回调成功发码</td>
+                </tr>
+                <tr>
+                  <td class="font-mono text-mute">lic_03</td>
+                  <td class="font-mono text-ink">DEMO-KEYGUARD-0003</td>
+                  <td><span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-ok">AVAILABLE</span></td>
+                  <td class="font-mono text-mute text-[12px]">NULL</td>
+                  <td class="text-[12px] text-mute">备用测试库存</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div class="bg-white border border-line rounded-lg px-3 py-2.5 text-[11.5px]">
+              <div class="font-mono text-[10.5px] text-mute uppercase">AVAILABLE</div>
+              <div class="text-sub mt-1">空闲，等待锁定</div>
+            </div>
+            <div class="bg-white border border-line rounded-lg px-3 py-2.5 text-[11.5px]">
+              <div class="font-mono text-[10.5px] text-warn uppercase">RESERVED</div>
+              <div class="text-sub mt-1">下单锁定，防超卖</div>
+            </div>
+            <div class="bg-white border border-line rounded-lg px-3 py-2.5 text-[11.5px]">
+              <div class="font-mono text-[10.5px] text-ok uppercase">SOLD</div>
+              <div class="text-sub mt-1">回调确认，事务提交</div>
+            </div>
+          </div>
+        </div>
+        <figcaption class="max-w-[1680px] mx-auto mt-3 px-1 font-mono text-[11px] text-mute">FIGURE 03 · 一次交易最多消耗一份库存。</figcaption>
+      </figure>
+
+      <div class="max-w-[1400px] mx-auto prose">
+        <!-- CH 09 -->
+        <section id="c09" class="scroll-mt-24 mb-20 reveal" data-ch="09 · 把复杂问题拆成两个简单问题">
+          <div class="chap-num mb-2">09 / SPLIT AND VERIFY</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">将一个复杂问题拆成两个简单问题</h2>
+          <p>真实回调迟迟不通，我干脆把整件事拆成两半。</p>
+          <p>一半负责证明：用户确实付了钱。另一半负责证明：收到可信的付款结果之后，系统能正确发码。</p>
+          <p>我在数据库里塞了三份模拟授权码。它们激活不了真实软件，只用来跑交易和库存逻辑。写了个模拟回调触发器，一触发，订单状态变、库存减、授权码和订单绑定——发码这一半先独立跑通了。</p>
+          <p>外面那一半还在折腾，但里面这一半我已经心里有底。</p>
+          <p>拆开之后思路也清楚了：一个复杂问题，如果不想办法拆成能独立验证的小问题，就会一直卡在那里。</p>
+        </section>
+
+        <!-- CH 10 -->
+        <section id="c10" class="scroll-mt-24 mb-20 reveal" data-ch="10 · 转折：等待已久的支付通知">
+          <div class="chap-num mb-2">10 / THE CALLBACK ARRIVES</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">转折：等待已久的支付通知</h2>
+          <p>2026 年 12 月 2 日，新一轮真实付款测试之后，订单查询结果里冒出来一个之前从没亮过的字段：<span class="tag">TEST_CALLBACK_OBSERVED</span>。</p>
+          <p>后台真的收到异步回调了。</p>
+          <p>我马上去翻 Cloudflare 的实时日志，找到了那条对应的 POST 请求：HTTP <span class="tag">200</span>，处理耗时 <span class="tag">82</span> 毫秒，请求经过帽子云代理，最后落在 Workers 上。</p>
+          <p>之前折腾了很久的反向代理方案，终于在真实支付场景里验证通过。一次成功当然不代表永远稳定，但至少两段逻辑之间，终于有了一条真正可用的通路。</p>
+          <p>剩下的，就是把它们接起来。</p>
+        </section>
+
+        <!-- CH 11 -->
+        <section id="c11" class="scroll-mt-24 mb-12 reveal" data-ch="11 · V0.3.0：真正的自动化交付">
+          <div class="chap-num mb-2">11 / V0.3.0</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">V0.3.0：真正的自动化交付</h2>
+          <p>在 V0.3.0 里，我把支付回调、数据库订单管理、库存预留、授权分配和网页自动轮询串到了一起。</p>
+          <p>用户下单，数据库预留一份库存；用户扫码付款，支付平台通过代理发异步通知；后端核对签名、金额、订单号和交易信息；验证通过之后，事务里一次性更新付款和交付状态，并分配事先准备好的授权码；与此同时，网页每 3 秒问我自己的后端一次，一旦查到交付完成就展示授权码。</p>
+          <p>这一次我又拿起手机，付了 <span class="tag">0.01</span> 元。区别是，付完之后我什么按钮都不用按，也不用点模拟发码。屏幕上自己跳出来了下面这段：</p>
+        </section>
+      </div>
+
+      <!-- FIGURE 04 -->
+      <figure class="not-prose my-10">
+        <div class="max-w-[1400px] mx-auto rounded-xl bg-card border border-line overflow-hidden">
+          <div class="px-4 py-2.5 bg-white border-b border-line flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-line2"></span>
+              <span class="w-2 h-2 rounded-full bg-line2"></span>
+              <span class="w-2 h-2 rounded-full bg-line2"></span>
+              <span class="ml-2 font-mono text-[11px] text-mute">GET /api/order · 200 OK · 已脱敏</span>
+            </div>
+            <button id="copy-btn" class="font-mono text-[10.5px] text-sub hover:text-ink px-2 py-1 rounded border border-line bg-white transition-colors">复制 JSON</button>
+          </div>
+          <pre class="p-5 sm:p-6 font-mono text-[12.5px] leading-relaxed text-ink bg-white overflow-x-auto"><code>{
+  <span class="text-sub">"status"</span>: <span class="text-ok font-semibold">"DELIVERED"</span>,
+  <span class="text-sub">"mode"</span>: <span class="text-ink">"PAYMENT_TEST"</span>,
+  <span class="text-sub">"licenseCode"</span>: <span class="text-ink font-medium">"DEMO-KEYGUARD-0002"</span>,
+  <span class="text-sub">"source"</span>: <span class="text-ink">"TEST_CALLBACK"</span>
+}</code></pre>
+        </div>
+        <figcaption class="max-w-[1400px] mx-auto mt-3 px-1 font-mono text-[11px] text-mute">FIGURE 04 · 付款后自动出现在屏幕上。</figcaption>
+      </figure>
+
+      <div class="max-w-[1400px] mx-auto prose mt-10">
+        <p>看到 <span class="tag">DEMO-KEYGUARD-0002</span> 自己跳出来的时候，我盯着屏幕看了一会儿。从下单到出码，中间没有我。</p>
+
+        <!-- CH 12 -->
+        <section id="c12" class="scroll-mt-24 mt-20 mb-20 reveal" data-ch="12 · 我学到了什么？">
+          <div class="chap-num mb-2">12 / REFLECTION</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">我学到了什么？</h2>
+          <p>回顾这几天，我接触的不只是一批新技术名词，更重要的是工程思维上的变化。</p>
+          <p>以前我习惯从具体功能出发，想的是怎么把功能实现出来。现在开始想更多别的问题。</p>
+
+          <ul class="not-prose my-8 rounded-xl bg-card border border-line p-5 sm:p-6 space-y-2">
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="font-mono text-[11px] text-mute mt-0.5">01</span><span>如果网络不稳定怎么办？</span></li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="font-mono text-[11px] text-mute mt-0.5">02</span><span>如果同一个请求被重复执行怎么办？</span></li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="font-mono text-[11px] text-mute mt-0.5">03</span><span>如果两个人同时买最后一份商品怎么办？</span></li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="font-mono text-[11px] text-mute mt-0.5">04</span><span>如果支付成功但交付失败怎么办？</span></li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="font-mono text-[11px] text-mute mt-0.5">05</span><span>如果第三方平台返回的信息跟文档不一致怎么办？</span></li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="font-mono text-[11px] text-mute mt-0.5">06</span><span>如果一个模块失败了，其他模块能不能继续工作？</span></li>
+          </ul>
+
+          <p>一套系统真正的复杂性，并不体现在一切正常时它能做什么，而体现在异常发生时，它还能不能保持正确。</p>
+        </section>
+
+        <!-- CH 13 -->
+        <section id="c13" class="scroll-mt-24 mb-20 reveal" data-ch="13 · 关于 AI 协作开发">
+          <div class="chap-num mb-2">13 / AI COLLABORATION</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">关于 AI 协作开发</h2>
+          <p>这次项目依然是人跟 AI 一起做出来的。AI 承担了大量资料研究、方案设计、代码编写和日志分析；我负责定目标、做取舍、配环境、跑测试，以及判断结果是否符合预期。</p>
+          <p>过程中，AI 给的方案也不是每次都直接能跑。有些判断要回真实环境重新验证，有些代码要改好几轮，有些问题得暂时绕开，再从另一个方向回来。</p>
+          <p>我逐渐发现，AI 不会让所有工程问题自动消失。它真正改变的是一个人能碰到的问题边界。</p>
+          <p>即使我没法独立写出所有代码，我仍然能理解系统怎么运转、知道每个模块在解决什么问题、并通过实验判断方案是否可行。</p>
+          <p>我希望自己掌握的，不只是用某个工具的能力，而是把一个想法组织成完整工程、最终变成现实产品的能力。</p>
+        </section>
+
+        <!-- CH 14 -->
+        <section id="c14" class="scroll-mt-24 mb-12 reveal" data-ch="14 · 阶段完成，而非项目结束">
+          <div class="chap-num mb-2">14 / STATUS & NEXT</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">阶段完成，而非项目结束</h2>
+          <p>截至 2026 年 12 月 2 日，Northstar Pay Lab <span class="tag">V0.3.0</span> 已经完成真实测试付款后的自动授权交付。不过现在用的仍然是公共测试商户和模拟授权库存，还达不到正式销售条件。</p>
+          <p>接下来还需要完成这些事：</p>
+
+          <ul class="not-prose my-6 space-y-1.5">
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>正式支付商户开通及销售场景确认</li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>并发、重复回调及异常订单测试</li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>订单关闭与库存回收机制</li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>KeyGuard 永久授权协议升级</li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>真实许可证批量签发与库存导入</li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>官方网站支付接口联调</li>
+            <li class="flex items-start gap-3 text-[13.5px] text-ink"><span class="w-1 h-1 rounded-full bg-mute mt-2 shrink-0"></span>正式发行前的完整安全与商业验收</li>
+          </ul>
+
+          <p>我不会为了追求功能上的完整，提前去做用户中心、账号体系或者复杂商城。现阶段目标依然明确：让一个用户能简单、可靠地购买并使用 KeyGuard。</p>
+        </section>
+      </div>
+
+      <!-- FIGURE 05 -->
+      <figure class="not-prose my-12 sm:my-16">
+        <div class="max-w-[1680px] mx-auto rounded-xl bg-card border border-line p-6 sm:p-8">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 pb-5 mb-6 border-b border-line">
+            <div>
+              <div class="font-mono text-[10.5px] tracking-[0.14em] uppercase text-mute">FIGURE 05 · VERSION EVOLUTION</div>
+              <div class="text-[16px] sm:text-[17px] font-semibold text-ink mt-1">Northstar Pay 版本记录与后续计划</div>
+            </div>
+            <div class="font-mono text-[11px] text-mute">V0.1.x → V1.0.0</div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white border border-line rounded-lg p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11.5px] font-semibold text-ink">V0.1.x</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-mute">已完成</span>
+              </div>
+              <div class="text-[12.5px] font-semibold text-ink mb-1.5">接通支付下单</div>
+              <p class="text-[11.5px] text-sub leading-relaxed">11.30 — 12.01：支付渠道选型、Workers 部署、签名请求、真实二维码扫码付款，定位到异步回调超时。</p>
+              <div class="mt-3 pt-2 border-t border-line2 font-mono text-[10.5px] text-mute">Payment Link Verified</div>
+            </div>
+
+            <div class="bg-white border border-line rounded-lg p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11.5px] font-semibold text-ink">V0.2.0</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-card text-mute">已完成</span>
+              </div>
+              <div class="text-[12.5px] font-semibold text-ink mb-1.5">接入 D1 状态库</div>
+              <p class="text-[11.5px] text-sub leading-relaxed">12.01：建好 orders 与 licenses 两张表，用模拟订单跑通数据库自动分配授权码和库存扣减。</p>
+              <div class="mt-3 pt-2 border-t border-line2 font-mono text-[10.5px] text-mute">D1 orders / licenses</div>
+            </div>
+
+            <div class="bg-white border-2 border-ink rounded-lg p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11.5px] font-semibold text-ink">V0.3.0</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-ok border border-emerald-200">当前</span>
+              </div>
+              <div class="text-[12.5px] font-semibold text-ink mb-1.5">全链路自动交付</div>
+              <p class="text-[11.5px] text-sub leading-relaxed">12.02：反向代理接通真实回调（82ms），实现库存锁、事务发码与前端自动轮询出码。</p>
+              <div class="mt-3 pt-2 border-t border-line2 font-mono text-[10.5px] text-ok font-medium">¥0.01 Test Loop Closed</div>
+            </div>
+
+            <div class="bg-white border border-dashed border-line rounded-lg p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="font-mono text-[11.5px] font-semibold text-sub">V0.3.1 → V1.0.0</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-line text-mute">计划中</span>
+              </div>
+              <div class="text-[12.5px] font-semibold text-ink mb-1.5">正式商业化上线</div>
+              <p class="text-[11.5px] text-sub leading-relaxed">补齐异常订单回收（V0.3.1）、官网购买页联调（V0.4.0）、正式永久授权码导入（V0.5.0）、6.80 元正式发行（V1.0.0）。</p>
+              <div class="mt-3 pt-2 border-t border-line2 font-mono text-[10.5px] text-mute">Production Readiness</div>
+            </div>
+          </div>
+        </div>
+        <figcaption class="max-w-[1680px] mx-auto mt-3 px-1 font-mono text-[11px] text-mute">FIGURE 05 · 已完成的三个版本，和已经排上日程的四段。</figcaption>
+      </figure>
+
+      <div class="max-w-[1400px] mx-auto prose">
+        <!-- CH 15 -->
+        <section id="c15" class="scroll-mt-24 mt-20 reveal" data-ch="15 · 结语：一分钱之外">
+          <div class="chap-num mb-2">15 / EPILOGUE</div>
+          <h2 class="text-[26px] sm:text-[30px] font-semibold tracking-tight text-ink mb-6 leading-tight">结语：一分钱之外</h2>
+          <p>这几天我花了不少时间去研究一套原本以为很简单的支付系统。中间有困惑，有反复失败，也有几个问题到现在还没完全搞明白。</p>
+          <p>但最后那些看起来很硬的问题，都被一点点拆成了可以验证的具体任务。</p>
+          <p>第一笔一分钱的自动化交易没带来实际收入。但它让我第一次看见，一款由自己提出想法、参与设计、推动开发的软件，正在逐渐具备独立在互联网上完成交易和交付的能力。</p>
+          <p>KeyGuard 是北辰实验室的第一款商业化软件，但希望它不是最后一款。这次搭起来的支付基础设施、踩过的网络和数据库事务坑，都会成为下一次出发的基础。</p>
+          <p class="text-ink font-medium">把想法变成可用的东西，再让它真正走向现实。</p>
+
+          <div class="mt-10 pt-6 border-t border-line flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-mono text-[11.5px] text-mute">
+            <div class="text-ink font-medium">—— 一川工</div>
+            <div>NORTHSTAR LAB · 2026.12.02</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </article>
+
+  <div class="hr"></div>
+
+  <!-- ================= Appendix ================= -->
+  <section id="appendix" class="py-16 sm:py-20 bg-surface">
+    <div class="max-w-[1680px] mx-auto px-5 sm:px-8">
+      <div class="mb-10">
+        <div class="font-mono text-[10.5px] tracking-[0.14em] uppercase text-mute mb-1.5">APPENDIX · HANDOFF & SPEC</div>
+        <h2 class="text-[22px] sm:text-[26px] font-semibold tracking-tight text-ink">交接单与授权库存协议</h2>
+        <p class="text-[13px] text-sub mt-2 max-w-[1200px] leading-relaxed">以下为本次交接里确认的关键点，脱敏后的摘要。原文完整版本仅内部流转。</p>
+      </div>
+
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <div class="font-mono text-[11px] tracking-[0.14em] uppercase text-mute">A.1 · KG-HO-PAY-002 摘要</div>
+          <span class="font-mono text-[10.5px] text-mute">2026.12.02</span>
+        </div>
+        <div class="rounded-xl bg-white border border-line overflow-x-auto">
+          <table class="spec-table">
+            <thead><tr><th>客户端要求</th><th>V0.3.0 实际状态</th></tr></thead>
+            <tbody>
+              <tr><td>真实付款自动交付</td><td class="text-ok">实测通过</td></tr>
+              <tr><td>唯一许可证编号</td><td class="text-ok">数据库已支持</td></tr>
+              <tr><td>长期有效授权码存储</td><td class="text-ok">数据库已支持</td></tr>
+              <tr><td>同一订单最多一份授权</td><td class="text-ok">已实现唯一约束及事务</td></tr>
+              <tr><td>授权码不重复销售</td><td class="text-ok">已实现库存关联及唯一约束</td></tr>
+              <tr><td>重复回调防护</td><td>已实现，待专项验收</td></tr>
+              <tr><td>并发库存预留</td><td>已实现，待压力测试</td></tr>
+              <tr><td>重复查询返回原授权码</td><td class="text-ok">已实现</td></tr>
+              <tr><td>交付异常自动恢复</td><td class="text-warn">尚不完整</td></tr>
+              <tr><td>批量导入库存</td><td class="text-warn">尚未实现正式工具</td></tr>
+              <tr><td>退款处理</td><td class="text-warn">尚未实现完整流程</td></tr>
+              <tr><td>超时订单库存回收</td><td class="text-warn">尚未实现</td></tr>
+              <tr><td>测试与正式环境隔离</td><td>测试限制已实现，正式待建</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-3 text-[12.5px] text-sub leading-relaxed">结论：客户端现在就可以开始永久授权协议升级，不必等支付后端全部完成。</p>
+      </div>
+
+      <div class="mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <div class="font-mono text-[11px] tracking-[0.14em] uppercase text-mute">A.2 · KG-HO-CLIENT-003 · 库存交换格式 v1</div>
+          <span class="font-mono text-[10.5px] text-mute">UTF-8 · JSON</span>
+        </div>
+        <div class="rounded-xl bg-white border border-line overflow-hidden">
+          <div class="px-4 py-2.5 bg-card border-b border-line font-mono text-[11px] text-mute">inventory_exchange_schema.json · 格式示例</div>
+          <pre class="p-5 font-mono text-[12px] leading-relaxed text-ink overflow-x-auto"><code>{
+  "schema_version": 1,
+  "product_id": "keyguard",
+  "protocol_version": 2,
+  "environment": "production",
+  "batch_id": "KG-BATCH-20261202-001",
+  "licenses": [
+    {
+      "license_id": "550e8400-e29b-41d4-a716-446655440000",
+      "license_code": "EXAMPLE_LICENSE_CODE"
+    }
+  ]
+}</code></pre>
+          <div class="px-4 py-2.5 bg-card border-t border-line font-mono text-[10.5px] text-mute">EXAMPLE_LICENSE_CODE 不是真实授权码，不可导入正式库存。</div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="bg-white border border-line rounded-lg p-3.5">
+            <div class="font-mono text-[10.5px] text-mute uppercase">重复导入</div>
+            <p class="text-[12px] text-sub mt-1 leading-relaxed">ID 与码均相同 → 跳过；任意一项冲突 → 整批拒绝导入。已出售或退役的许可证不可通过重复导入恢复为可出售状态。</p>
+          </div>
+          <div class="bg-white border border-line rounded-lg p-3.5">
+            <div class="font-mono text-[10.5px] text-mute uppercase">安全要求</div>
+            <p class="text-[12px] text-sub mt-1 leading-relaxed">Ed25519 私钥必须留在本地，不得写入库存 JSON，不得上传至 Workers、D1、GitHub 或第三方支付平台。库存 JSON 本身也是敏感数据。</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <div class="font-mono text-[11px] tracking-[0.14em] uppercase text-mute">A.3 · 正式上线前待办</div>
+          <span class="font-mono text-[10.5px] text-mute">P0 / P1</span>
+        </div>
+        <div class="rounded-xl bg-white border border-line overflow-x-auto">
+          <table class="spec-table">
+            <thead><tr><th>优先级</th><th>问题</th><th>处理方向</th></tr></thead>
+            <tbody>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>未付款订单长期占用库存</td><td class="text-sub">安全关单与库存回收，且释放前需先向网关核对状态</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>支付回调丢失</td><td class="text-sub">建立主动对账与可信的恢复交付机制</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>网关下单结果不确定</td><td class="text-sub">网络异常时的补偿处理</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>并发及重复回调</td><td class="text-sub">已有防护，尚未完成专项测试</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>正式库存导入</td><td class="text-sub">开发本地安全导入工具</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>网站接口适配</td><td class="text-sub">当前依赖实验口令，不能直接给购买者用</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-red-50 text-bad border border-red-200">P0</span></td><td>正式商户配置</td><td class="text-sub">替换公共测试商户，独立生产环境</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-amber-50 text-warn border border-amber-200">P1</span></td><td>页面刷新恢复</td><td class="text-sub">凭证存 localStorage，刷新不丢失</td></tr>
+              <tr><td><span class="font-mono text-[10.5px] px-1.5 py-0.5 rounded bg-amber-50 text-warn border border-amber-200">P1</span></td><td>库存统计</td><td class="text-sub">健康接口按 product_id 区分库存</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-3 text-[12.5px] text-sub leading-relaxed">特别说明：目前若 100 人点击购买但都不付款，可能把 100 份库存全部占满。这是实验环境中为防止超卖暂时接受的限制，正式运营前必须解决，也不能简单五分钟释放——因为用户可能已经付款，只是回调还没到。接下来要建设的是可靠的交易生命周期，而不是继续增加产品功能。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ================= Footer ================= -->
+<footer class="border-t border-line bg-white py-10">
+  <div class="max-w-[920px] mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[12px] text-mute">
+    <div class="font-mono"><span class="text-ink font-medium">一川工</span> · NORTHSTAR LAB · 2026.12.02</div>
+    <div class="max-w-md sm:text-right leading-relaxed">文中展示的商户配置、实验口令、完整订单编号及查询凭证均已脱敏。</div>
+  </div>
+</footer>
+
+<div id="toast" class="fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-ink text-white font-mono text-[11.5px] shadow-lg opacity-0 pointer-events-none transition-opacity duration-300">已复制 JSON</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const bar = document.getElementById('progress');
+  const label = document.getElementById('nav-label');
+  const secs = document.querySelectorAll('section[data-ch]');
+  const onScroll = () => {
+    const st = window.scrollY;
+    const dh = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = dh > 0 ? Math.min(100, (st / dh) * 100) + '%' : '0%';
+    let cur = 'KG-LOG-001';
+    secs.forEach(s => { if (s.getBoundingClientRect().top <= 140) cur = s.getAttribute('data-ch'); });
+    label.textContent = cur;
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } });
+  }, { threshold: 0.06, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  const toc = document.getElementById('toc');
+  document.getElementById('toc-btn').onclick = () => toc.classList.toggle('hidden');
+  document.getElementById('toc-close').onclick = () => toc.classList.add('hidden');
+  document.querySelectorAll('.toc-link').forEach(a => a.addEventListener('click', () => toc.classList.add('hidden')));
+
+  const raw = `{
+  "status": "DELIVERED",
+  "mode": "PAYMENT_TEST",
+  "licenseCode": "DEMO-KEYGUARD-0002",
+  "source": "TEST_CALLBACK"
+}`;
+  const toast = document.getElementById('toast');
+  document.getElementById('copy-btn').onclick = () => {
+    const ta = document.createElement('textarea');
+    ta.value = raw; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast.classList.remove('opacity-0'); setTimeout(() => toast.classList.add('opacity-0'), 1800); } catch (_) {}
+    document.body.removeChild(ta);
+  };
+});
+</script>
+</body>
+</html>

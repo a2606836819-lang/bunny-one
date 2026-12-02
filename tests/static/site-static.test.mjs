@@ -79,13 +79,19 @@ test('AI collaboration log retains 8 tools, 48 interactive matrix cells, and a T
 });
 
 test('static learning-log pages exist and remain non-empty', () => {
-  for (const file of ['public/logs/second-curve.html', 'public/logs/web-haptics.html', 'public/logs/ai-collaborative-rd.html']) {
+  const homeSource = read('src/pages/index.astro');
+  assert.match(homeSource, /logPath\.endsWith\('\/logs\/from-one-cent\.html'\)/, 'new full-layout log must bypass generic iframe header overrides');
+  assert.match(homeSource, /openLearningLogArticle\('\/logs\/from-one-cent\.html'/, 'learning-log list entry is missing');
+  const paymentLog = read('public/logs/from-one-cent.html');
+  assert.match(paymentLog, /max-w-\[1400px\]/, 'article text column should use the expanded reading width');
+  assert.match(paymentLog, /max-w-\[1680px\]/, 'article figures and appendix should use the expanded screen width');
+  for (const file of ['public/logs/second-curve.html', 'public/logs/web-haptics.html', 'public/logs/ai-collaborative-rd.html', 'public/logs/from-one-cent.html']) {
     assert.ok(fs.statSync(path.join(root, file)).size > 0, `empty or missing log: ${file}`);
   }
 });
 
 test('standalone learning logs use the generated local Tailwind stylesheet', () => {
-  for (const file of ['public/logs/second-curve.html', 'public/logs/web-haptics.html']) {
+  for (const file of ['public/logs/second-curve.html', 'public/logs/web-haptics.html', 'public/logs/from-one-cent.html']) {
     const html = read(file);
     assert.doesNotMatch(html, /https:\/\/cdn\.tailwindcss\.com/i, `${file} still loads Tailwind from a CDN`);
     assert.match(html, /<link\s+rel="stylesheet"\s+href="\/styles\/learning-logs\.css"\s*>/i, `${file} is missing the local utility stylesheet`);
@@ -94,7 +100,7 @@ test('standalone learning logs use the generated local Tailwind stylesheet', () 
   const cssPath = path.join(dist, 'styles', 'learning-logs.css');
   assert.ok(fs.statSync(cssPath).size > 0, 'generated learning-log stylesheet missing from production output');
   const css = fs.readFileSync(cssPath, 'utf8');
-  for (const selector of ['.max-w-\\[800px\\]', '.md\\:pt-48', '.selection\\:bg-\\[\\#1d1d1f\\]', '.space-y-20']) {
+  for (const selector of ['.max-w-\\[800px\\]', '.md\\:pt-48', '.selection\\:bg-\\[\\#1d1d1f\\]', '.space-y-20', '.text-ink', '.bg-surface']) {
     assert.ok(css.includes(selector), `generated learning-log stylesheet is missing ${selector}`);
   }
 });
@@ -105,6 +111,7 @@ test('inline JavaScript in standalone project and log pages is syntactically val
     'public/logs/second-curve.html',
     'public/logs/web-haptics.html',
     'public/logs/ai-collaborative-rd.html',
+    'public/logs/from-one-cent.html',
   ];
   for (const file of files) {
     const html = read(file);
@@ -147,6 +154,7 @@ test('asset sizes, duplicate content, and external resource hosts are inventorie
     'public/logs/second-curve.html',
     'public/logs/web-haptics.html',
     'public/logs/ai-collaborative-rd.html',
+    'public/logs/from-one-cent.html',
   ]) {
     const contents = read(file);
     for (const tag of contents.matchAll(/<(?:script|link)\b[^>]*>/gi)) {

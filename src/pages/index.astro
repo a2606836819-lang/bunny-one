@@ -52,6 +52,19 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
         }
+        .contact-dialog::backdrop {
+            background: rgba(15, 23, 42, .34);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+        }
+        .contact-dialog[open] { animation: contact-dialog-in .24s cubic-bezier(.22, 1, .36, 1) both; }
+        @keyframes contact-dialog-in {
+            from { opacity: 0; transform: translateY(8px) scale(.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .contact-dialog[open] { animation: none; }
+        }
     </style>
 </head>
 <body class="bg-lab-bg text-lab-text font-sans antialiased min-h-screen flex flex-col md:flex-row selection:bg-lab-navy selection:text-white">
@@ -76,40 +89,71 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
     <div id="mobile-drawer" class="fixed inset-0 bg-black/40 z-50 hidden opacity-0 transition-opacity duration-300 md:hidden" role="dialog" aria-modal="true" aria-label="网站导航">
         <div id="mobile-drawer-content" class="mobile-drawer-panel bg-white h-full flex flex-col justify-between transform -translate-x-full transition-transform duration-300">
             <div>
-                <div class="flex items-center justify-between pb-6 border-b border-lab-border">
-                    <div class="flex items-center gap-2">
-                        <svg class="w-6 h-6 text-lab-navy" viewBox="0 0 24 24" fill="currentColor">
-                            <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
-                        </svg>
-                        <span class="font-bold text-sm">北辰实验室</span>
+                <div class="mobile-drawer-brand">
+                    <div class="mobile-drawer-brand-mark" aria-hidden="true">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/></svg>
                     </div>
-                    <button id="mobile-drawer-close" class="text-lab-muted hover:text-lab-text">
-                        <i class="fa-solid fa-xmark text-lg"></i>
+                    <div class="mobile-drawer-brand-copy">
+                        <span class="mobile-drawer-brand-title">北辰实验室</span>
+                        <span class="mobile-drawer-brand-caption">NORTHSTAR LAB</span>
+                    </div>
+                    <button id="mobile-drawer-close" type="button" class="mobile-drawer-close" aria-label="关闭导航菜单">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
                 </div>
-                <nav class="mt-6 flex flex-col gap-2">
-                    <button onclick="switchTab('home')" class="mobile-nav-btn text-left px-4 py-3 rounded-lg text-sm font-medium transition-all flex items-center gap-3">
-                        <i class="fa-regular fa-compass w-5"></i> 首页
-                    </button>
-                    <button onclick="switchTab('projects')" class="mobile-nav-btn text-left px-4 py-3 rounded-lg text-sm font-medium transition-all flex items-center gap-3">
-                        <i class="fa-regular fa-folder w-5"></i> 我的项目
-                    </button>
-                    <button onclick="switchTab('experiments')" class="mobile-nav-btn text-left px-4 py-3 rounded-lg text-sm font-medium transition-all flex items-center gap-3">
-                        <i class="fa-solid fa-flask w-5"></i> 技术实验
-                    </button>
-                    <button onclick="switchTab('logs')" class="mobile-nav-btn text-left px-4 py-3 rounded-lg text-sm font-medium transition-all flex items-center gap-3">
-                        <i class="fa-regular fa-bookmark w-5"></i> 学习日志
-                    </button>
-                    <button onclick="switchTab('about')" class="mobile-nav-btn text-left px-4 py-3 rounded-lg text-sm font-medium transition-all flex items-center gap-3">
-                        <i class="fa-regular fa-user w-5"></i> 关于我
-                    </button>
-                </nav>
+                <div class="mobile-drawer-main">
+                    <div class="mobile-drawer-navigation">
+                    <div class="mobile-drawer-section-label"><span>快速浏览</span><span>01 / 02</span></div>
+                    <nav class="mobile-nav-list" aria-label="快速浏览">
+                        <button type="button" data-tab="home" aria-current="page" onclick="switchTab('home')" class="mobile-nav-btn is-active">
+                            <span class="mobile-nav-icon"><i class="fa-regular fa-compass" aria-hidden="true"></i></span><span class="mobile-nav-label">首页</span><i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" data-tab="projects" onclick="switchTab('projects')" class="mobile-nav-btn">
+                            <span class="mobile-nav-icon"><i class="fa-regular fa-folder" aria-hidden="true"></i></span><span class="mobile-nav-label">我的项目</span><i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+                        </button>
+                    </nav>
+                    <div class="mobile-drawer-section-label mobile-drawer-section-label-secondary"><span>探索与记录</span><span>02 / 02</span></div>
+                    <nav class="mobile-nav-list" aria-label="探索与记录">
+                        <button type="button" data-tab="experiments" onclick="switchTab('experiments')" class="mobile-nav-btn">
+                            <span class="mobile-nav-icon"><i class="fa-solid fa-flask" aria-hidden="true"></i></span><span class="mobile-nav-label">技术实验</span><i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" data-tab="logs" onclick="switchTab('logs')" class="mobile-nav-btn">
+                            <span class="mobile-nav-icon"><i class="fa-regular fa-bookmark" aria-hidden="true"></i></span><span class="mobile-nav-label">学习日志</span><i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" data-tab="about" onclick="switchTab('about')" class="mobile-nav-btn">
+                            <span class="mobile-nav-icon"><i class="fa-regular fa-user" aria-hidden="true"></i></span><span class="mobile-nav-label">关于我</span><i class="fa-solid fa-chevron-right mobile-nav-chevron" aria-hidden="true"></i>
+                        </button>
+                    </nav>
+                    </div>
+                </div>
             </div>
-            <div class="border-t border-lab-border pt-4 text-xs text-lab-muted space-y-2">
-                <p>微信：bunny1442<br>欢迎交流与反馈。</p>
+            <div class="mobile-drawer-footer">
+                <button type="button" onclick="openWeChatContact()" aria-haspopup="dialog" aria-controls="wechat-contact-modal" class="mobile-contact-card">
+                    <span class="mobile-contact-icon"><i class="fa-regular fa-comment-dots" aria-hidden="true"></i></span>
+                    <span class="mobile-contact-copy"><span class="mobile-contact-title">联系我</span><span class="mobile-contact-caption">扫码添加微信</span></span>
+                    <span class="mobile-contact-arrow"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></span>
+                </button>
             </div>
         </div>
     </div>
+
+    <dialog id="wechat-contact-modal" class="contact-dialog w-[min(92vw,400px)] max-w-[calc(100vw-2rem)] overflow-visible rounded-[28px] border border-white/80 bg-white/95 p-0 text-lab-text shadow-[0_24px_80px_rgba(15,23,42,.22)] backdrop-blur-2xl" aria-labelledby="wechat-contact-title">
+        <div class="relative p-6 text-center sm:p-8">
+            <button type="button" data-contact-close onclick="closeWeChatContact()" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/80 bg-white/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100" aria-label="关闭联系窗口">
+                <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            </button>
+            <p class="text-[10px] font-semibold uppercase tracking-[.2em] text-slate-400">NORTHSTAR LAB · CONTACT</p>
+            <h2 id="wechat-contact-title" class="mt-2 text-xl font-semibold tracking-tight text-slate-900">联系我</h2>
+            <p class="mt-1 text-sm text-slate-500">扫码添加微信，欢迎交流与反馈</p>
+            <div class="mx-auto mt-6 w-fit rounded-[22px] border border-slate-100 bg-white p-2.5 shadow-[0_8px_28px_rgba(15,23,42,.08)]">
+                <img src="/images/wechat-bunny1442.png" alt="添加微信二维码" width="224" height="224" class="block h-52 w-52 rounded-2xl object-contain sm:h-56 sm:w-56" />
+            </div>
+            <div class="mt-5 rounded-2xl bg-slate-50/90 px-4 py-3">
+                <p class="text-[11px] font-medium tracking-wide text-slate-400">微信号</p>
+                <p class="mt-1 font-mono text-sm font-semibold tracking-wide text-slate-800">bunny1442</p>
+            </div>
+        </div>
+    </dialog>
 
     <!-- LEFT SIDEBAR (Desktop Fixed) -->
     <aside id="desktop-left-layout" class="sidebar-shell hidden md:flex h-screen sticky top-0 shrink-0 z-30 select-none">
@@ -162,10 +206,10 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
         <div class="relative z-[1] space-y-6 pt-6 border-t border-lab-border">
             <div class="space-y-3">
                 <span class="block text-lab-subtle font-serif">—</span>
-                <p class="text-xs text-lab-muted leading-relaxed">
-                    微信：bunny1442<br>
-                    欢迎交流与反馈。
-                </p>
+                <button type="button" onclick="openWeChatContact()" class="group inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-lab-muted transition-colors hover:bg-slate-50 hover:text-lab-navy focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100">
+                    <span>联系我</span>
+                    <svg class="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h9m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
             </div>
 
             <div class="flex items-center gap-4 text-lab-muted text-sm pt-2">
@@ -1157,6 +1201,30 @@ window.closeLearningLogArticle = function () {
         if (frame) frame.src = 'about:blank';
     }, 300);
 };
+let wechatContactReturnFocus = null;
+window.openWeChatContact = function () {
+    const dialog = document.getElementById('wechat-contact-modal');
+    if (!dialog || dialog.open) return;
+    wechatContactReturnFocus = document.activeElement;
+    if (typeof closeMobileDrawer === 'function') closeMobileDrawer();
+    dialog.showModal();
+    document.body.classList.add('overflow-hidden');
+    dialog.querySelector('[data-contact-close]')?.focus();
+};
+window.closeWeChatContact = function () {
+    const dialog = document.getElementById('wechat-contact-modal');
+    if (dialog?.open) dialog.close();
+};
+const wechatContactDialog = document.getElementById('wechat-contact-modal');
+wechatContactDialog?.addEventListener('close', () => {
+    document.body.classList.remove('overflow-hidden');
+    if (wechatContactReturnFocus instanceof HTMLElement) wechatContactReturnFocus.focus();
+    wechatContactReturnFocus = null;
+});
+wechatContactDialog?.addEventListener('click', event => {
+    if (event.target === wechatContactDialog) window.closeWeChatContact();
+});
+
 function openVersionHistory() {
     const modal = document.getElementById('version-history-modal');
     if (!modal) return;
@@ -1165,7 +1233,7 @@ function openVersionHistory() {
 }
 
 document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') { closeVersionHistory(); window.closeLearningLogArticle(); }
+    if (event.key === 'Escape') { closeVersionHistory(); window.closeLearningLogArticle(); window.closeWeChatContact(); }
 });
 
 function closeVersionHistory() {
@@ -1266,6 +1334,13 @@ function switchTab(tabId) {
         const active = btn.getAttribute('data-tab') === tabId;
         btn.classList.toggle('active', active);
         if (active) moveNavIndicator(btn);
+    });
+
+    document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        btn.classList.toggle('is-active', active);
+        if (active) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
     });
 
     // 8. 切换页面时关闭手机菜单

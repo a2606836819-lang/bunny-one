@@ -187,12 +187,18 @@ test('KeyGuard checkout keeps normal sales offline and isolates test mode', () =
   assert.match(modalSource, /测试金额：¥0\.01（1 分）/);
   assert.match(modalSource, /购买 KeyGuard · ¥6\.8/);
   assert.match(modalSource, /在线支付尚未接入/);
+  assert.match(modalSource, /KeyGuard 支付联调 · ¥0\.01 测试交易/);
+  assert.match(modalSource, /isAllowedTestOrigin/);
+  assert.match(modalSource, /id="kg-payment-test-origin"/);
+  assert.match(modalSource, /当前环境仅供界面预览/);
+  assert.match(modalSource, /testCreateButton\.disabled = formDisabled \|\| !testOriginAllowed/);
 
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
   assert.match(productHtml, /在线支付尚未接入/);
   assert.match(productHtml, /微信联系购买 · bunny1442/);
   assert.match(productHtml, /购买 KeyGuard · ¥6\.8/);
   assert.match(productHtml, /创建 0\.01 元测试订单/);
+  assert.match(productHtml, /当前环境仅供界面预览/);
   assert.doesNotMatch(productHtml, /TEST ONLY|模拟扫码付款|KG-MOCK-NOT-A-REAL-LICENSE/);
 
   const forbidden = /KG-MOCK-NOT-A-REAL-LICENSE|MOCK_ONLY_NOT_PAYABLE|模拟扫码付款|kg-payment-mock=1|WEB_TEST_KEY|LAB_PASSWORD|Bearer\s+[A-Za-z0-9._~-]{12,}/;

@@ -21,7 +21,7 @@ Body: {}
 - `qrCode` 为 `data:image/...` 或 HTTPS 图片地址；
 - `status` 非空；
 - `amountFen === 1`；
-- `mode` 为测试模式，包含 `test`/`sandbox`，且不包含 `live`/`prod`/`production`；
+- `mode` 必须精确等于 `PAYMENT_TEST`，不接受 `web-test`、`sandbox`、`not-test` 或其他大小写/空格变体；
 - `signatureVerified === true`。
 
 ### 查询测试订单
@@ -32,7 +32,7 @@ Content-Type: application/json
 Body: {"orderId":"<orderId>","token":"<token>"}
 ```
 
-查询不发送 `WEB_TEST_KEY`，也不发送 `Authorization`。响应字段：`orderId`、`status`、`mode`、`licenseCode`、`source`；前端要求返回的 `orderId` 与请求一致，且必须为测试模式。
+查询不发送 `WEB_TEST_KEY`，也不发送 `Authorization`。响应字段：`orderId`、`status`、`mode`、`licenseCode`、`source`；前端要求返回的 `orderId` 与请求一致，且 `mode` 必须精确等于 `PAYMENT_TEST`。`licenseCode` 为 `null` 时按空授权码处理，`PENDING`、`PAID` 会继续查询原订单。
 
 ### 固定入口
 
@@ -41,7 +41,7 @@ Body: {"orderId":"<orderId>","token":"<token>"}
 | `primary` | `https://bunny-10e3q3nv.maozi.io` |
 | `backup` | `https://keyguard-pay-test.a2606836819.workers.dev` |
 
-入口由负责人显式选择；创建失败后前端不自动切换入口、不自动重试。当前允许来源为 `https://bunny-10e3q3nv.maozi.io` 和 `https://bunny-one-by-one.vercel.app`；`localhost` 不在白名单内，因此本地只能预览界面和离线流程。
+入口由负责人显式选择；创建失败后前端不自动切换入口、不自动重试。当前允许来源为 `https://bunny-10e3q3nv.maozi.io` 和 `https://bunny-one-by-one.vercel.app`；`localhost` 不在白名单内。页面来源未获允许时会显示“仅供界面预览”提示并禁用真实订单创建按钮，避免在本地误创建订单。
 
 ## 三种运行模式
 
@@ -51,12 +51,13 @@ Body: {"orderId":"<orderId>","token":"<token>"}
 | 开发 Mock | 开发环境加 `?kg-payment-mock=1` | 本地模拟交互，不产生真实订单，生产构建不包含 Mock 数据 |
 | 真实支付联调 | 显式加 `?kg-payment-test=1`，或恢复当前标签页已有测试订单 | 0.01 元真实微信测试交易，交付模拟授权码；必须输入临时口令才能新建订单 |
 
-真实联调不是默认模式。普通访客不会看到可用的联调流程。
+真实联调不是默认模式。普通访客不会看到可用的联调流程。进入联调模式后，弹窗标题显示“KeyGuard 支付联调 · ¥0.01 测试交易”，与正式 ¥6.80 商品售价明确区分。
 
 ## 客户端安全边界
 
 - `WEB_TEST_KEY` 只作为创建请求的 Bearer 口令，仅存在于当前页面内存；不写入源码、环境变量、LocalStorage、sessionStorage、URL、日志或构建产物。
 - 口令输入使用遮蔽框，提交后立即清空；刷新恢复不需要口令，但新建订单必须重新输入。
+- `ORIGIN_DENIED`、`TEST_ACCESS_DENIED` 与 `CREATE_UNCERTAIN` 使用不同提示：分别说明来源未授权、口令错误/失效、下单结果不确定，避免把不同异常混为一类。
 - 测试订单的 `sessionStorage` 仅保存订单号、查询 token、入口 ID、创建时间和异常复核标记，不保存口令或授权码。
 - 自动查询每 3 秒一次，single-flight，自动窗口最长 5 分钟；超时只暂停自动查询，允许手动继续查询原订单。
 - 网络错误、查询超时、付款确认延迟或 `CREATE_UNCERTAIN` 均不得触发自动重新下单；有订单号与 token 时保留并查询原订单，缺少凭证时提示联系负责人。

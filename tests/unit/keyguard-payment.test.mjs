@@ -9,6 +9,7 @@ import {
   clearDevPaymentSession,
   clearTestOrderSession,
   createSingleFlightPoller,
+  isActivePaymentState,
   restoreDevPaymentSession,
   restoreTestOrderSession,
   saveDevPaymentSession,
@@ -17,9 +18,13 @@ import {
 } from '../../src/lib/keyguard-payment/payment-flow.mjs';
 import { createDevMockPaymentAdapter } from '../../src/lib/keyguard-payment/dev-mock-adapter.mjs';
 import {
+  TEST_MODE_VALUE,
   TEST_ORDER_AMOUNT_FEN,
   TEST_ORDER_SESSION_KEY,
+  TEST_PAGE_ORIGINS,
+  isAllowedTestOrigin,
   isExpectedTestMode,
+  testErrorMessage,
 } from '../../src/lib/keyguard-payment/payment-config.mjs';
 import { WebTestApiError, createWebTestPaymentAdapter } from '../../src/lib/keyguard-payment/web-test-adapter.mjs';
 
@@ -45,7 +50,7 @@ function webTestOrder(overrides = {}) {
     status: 'PENDING',
     signatureVerified: true,
     amountFen: TEST_ORDER_AMOUNT_FEN,
-    mode: 'web-test',
+    mode: 'PAYMENT_TEST',
     ...overrides,
   };
 }
@@ -205,7 +210,7 @@ test('web test adapter creates one 0.01 order at the explicitly selected endpoin
     status: 'PENDING',
     signatureVerified: true,
     amountFen: 1,
-    mode: 'web-test',
+    mode: 'PAYMENT_TEST',
     endpointId: 'primary',
   });
 });
@@ -221,10 +226,14 @@ test('web test adapter uses the backup endpoint without fallback or retry', asyn
   assert.equal(fetchFn.calls[0].url, 'https://keyguard-pay-test.a2606836819.workers.dev/api/web/create-order');
 });
 
-test('web test adapter rejects wrong amount, live mode, missing signature, and unsafe QR values', async () => {
+test('web test adapter rejects wrong amount, non-contract modes, missing signature, and unsafe QR values', async () => {
   const invalidOrders = [
     { amountFen: 2 },
     { mode: 'live' },
+    { mode: 'web-test' },
+    { mode: 'sandbox' },
+    { mode: 'not-test' },
+    { mode: 'PAYMENT_TEST ' },
     { signatureVerified: false },
     { qrCode: 'javascript:alert(1)' },
     { token: '' },
@@ -239,10 +248,13 @@ test('web test adapter rejects wrong amount, live mode, missing signature, and u
         && error.token === (overrides.token === '' ? '' : 'query-token-100'),
     );
   }
-  for (const mode of ['test', 'TEST', 'web-test', 'sandbox']) {
-    assert.equal(isExpectedTestMode(mode), true, `${mode} should be accepted as test mode`);
-  }
-  for (const mode of ['live', 'prod', 'production', 'production-test', '', null]) {
+  assert.equal(TEST_MODE_VALUE, 'PAYMENT_TEST');
+  assert.equal(isExpectedTestMode(TEST_MODE_VALUE), true);
+  for (const mode of [
+    'test', 'TEST', 'web-test', 'sandbox', 'not-test', 'payment_test',
+    'PAYMENT_TEST ', ' PAYMENT_TEST', 'live', 'prod', 'production',
+    'production-test', '', null,
+  ]) {
     assert.equal(isExpectedTestMode(mode), false, `${mode} should not be accepted as test mode`);
   }
 });
@@ -275,7 +287,7 @@ test('web test order query sends no access key and validates the original order'
   const fetchFn = fakeFetch(() => jsonResponse({
     orderId: 'order-100',
     status: 'PAID',
-    mode: 'web-test',
+    mode: 'PAYMENT_TEST',
     licenseCode: '',
     source: 'test-delivery',
   }));
@@ -294,7 +306,7 @@ test('web test order query sends no access key and validates the original order'
   assert.deepEqual(result, {
     orderId: 'order-100',
     status: 'PAID',
-    mode: 'web-test',
+    mode: 'PAYMENT_TEST',
     licenseCode: '',
     source: 'test-delivery',
   });
@@ -302,7 +314,7 @@ test('web test order query sends no access key and validates the original order'
   const wrongOrderFetch = fakeFetch(() => jsonResponse({
     orderId: 'another-order',
     status: 'PAID',
-    mode: 'web-test',
+    mode: 'PAYMENT_TEST',
     licenseCode: '',
   }));
   const wrongOrderAdapter = createWebTestPaymentAdapter({ fetchFn: wrongOrderFetch });
@@ -311,6 +323,84 @@ test('web test order query sends no access key and validates the original order'
     token: 'query-token-100',
     endpointId: 'backup',
   }), /INVALID_ORDER_RESPONSE/);
+
+  const wrongModeFetch = fakeFetch(() => jsonResponse({
+    orderId: 'order-100',
+    status: 'PAID',
+    mode: 'web-test',
+    licenseCode: '',
+  }));
+  const wrongModeAdapter = createWebTestPaymentAdapter({ fetchFn: wrongModeFetch });
+  await assert.rejects(wrongModeAdapter.getOrderStatus({
+    orderId: 'order-100',
+    token: 'query-token-100',
+    endpointId: 'backup',
+  }), /INVALID_ORDER_RESPONSE/);
+});
+
+test('query accepts null licenseCode for PENDING and PAID and classifies both as non-terminal', async () => {
+  const cases = [
+    { status: 'PENDING', expectedKind: 'pending' },
+    { status: 'PAID', expectedKind: 'paid-pending' },
+  ];
+  let index = 0;
+  const fetchFn = fakeFetch(() => {
+    const { status } = cases[index];
+    index += 1;
+    return jsonResponse({
+      orderId: 'order-100',
+      status,
+      mode: 'PAYMENT_TEST',
+      licenseCode: null,
+    });
+  });
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+
+  for (const { status, expectedKind } of cases) {
+    const result = await adapter.getOrderStatus({
+      orderId: 'order-100',
+      token: 'query-token-100',
+      endpointId: 'primary',
+    });
+    assert.equal(result.status, status);
+    assert.equal(result.licenseCode, '');
+    assert.equal(classifyTestOrderStatus(result.status, result.licenseCode), expectedKind);
+    assert.equal(classifyTestOrderStatus(status, null), expectedKind);
+  }
+  assert.equal(isActivePaymentState(PAYMENT_STATES.PAID_PENDING_DELIVERY), true);
+  assert.equal(fetchFn.calls.length, 2);
+});
+
+test('test checkout origins are limited to the approved production pages', () => {
+  assert.deepEqual(TEST_PAGE_ORIGINS, [
+    'https://bunny-10e3q3nv.maozi.io',
+    'https://bunny-one-by-one.vercel.app',
+  ]);
+  for (const origin of TEST_PAGE_ORIGINS) {
+    assert.equal(isAllowedTestOrigin(origin), true, `${origin} should be allowed`);
+  }
+  for (const origin of [
+    'http://localhost:4321',
+    'http://127.0.0.1:4321',
+    'https://localhost:4321',
+    'https://bunny-one-by-one.vercel.app/',
+    'http://bunny-one-by-one.vercel.app',
+    '',
+    null,
+  ]) {
+    assert.equal(isAllowedTestOrigin(origin), false, `${origin} should be preview-only`);
+  }
+});
+
+test('test creation errors distinguish origin, access and uncertain outcomes', () => {
+  const originError = testErrorMessage('ORIGIN_DENIED');
+  const accessError = testErrorMessage('TEST_ACCESS_DENIED');
+  const uncertainError = testErrorMessage('CREATE_UNCERTAIN');
+  assert.match(originError, /来源/);
+  assert.match(originError, /localhost/);
+  assert.match(accessError, /口令/);
+  assert.match(uncertainError, /不确定/);
+  assert.equal(new Set([originError, accessError, uncertainError]).size, 3);
 });
 
 test('test order session stores only order, token, endpoint and timestamps', () => {

@@ -17,27 +17,32 @@ export const WEB_TEST_ENDPOINTS = Object.freeze([
   }),
 ]);
 
-const TEST_MODE_TOKENS = new Set(['test', 'sandbox']);
-const LIVE_MODE_TOKENS = new Set(['live', 'prod', 'production']);
+export const TEST_MODE_VALUE = 'PAYMENT_TEST';
+
+export const TEST_PAGE_ORIGINS = Object.freeze([
+  'https://bunny-10e3q3nv.maozi.io',
+  'https://bunny-one-by-one.vercel.app',
+]);
 
 export function findWebTestEndpoint(endpointId) {
   return WEB_TEST_ENDPOINTS.find((endpoint) => endpoint.id === endpointId) || null;
 }
 
 export function isExpectedTestMode(mode) {
-  if (typeof mode !== 'string' || !mode.trim()) return false;
-  const tokens = mode.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
-  return tokens.some((token) => TEST_MODE_TOKENS.has(token))
-    && !tokens.some((token) => LIVE_MODE_TOKENS.has(token));
+  return mode === TEST_MODE_VALUE;
+}
+
+export function isAllowedTestOrigin(origin) {
+  return typeof origin === 'string' && TEST_PAGE_ORIGINS.includes(origin);
 }
 
 export const TEST_ERROR_MESSAGES = Object.freeze({
   MISSING_TEST_KEY: '请输入负责人提供的临时联调口令。',
-  ORIGIN_DENIED: '当前页面来源不在支付测试白名单内，本地 localhost 无法进行真实联调。',
-  TEST_ACCESS_DENIED: '临时联调口令无效或已失效，请刷新页面后重新输入。',
+  ORIGIN_DENIED: '当前页面来源未获支付测试授权。请使用负责人允许的正式域名；localhost 仅供界面预览。',
+  TEST_ACCESS_DENIED: '临时联调口令不正确或已失效。请重新输入负责人提供的口令，页面不会因此创建订单。',
   NOT_CONFIGURED: '支付测试接口尚未完成配置，请联系负责人。',
   STOCK_OR_TEST_LIMIT: '测试库存或测试次数已达上限，请稍后联系负责人。',
-  CREATE_UNCERTAIN: '下单结果不确定。请勿重复付款或重新下单，先联系负责人核实。',
+  CREATE_UNCERTAIN: '下单结果不确定，可能已产生订单。请勿重复付款或重新下单，需联系负责人核实。',
   ORDER_NOT_FOUND: '未找到原测试订单，请核对订单信息并联系负责人。',
   INTERNAL_ERROR: '支付测试接口暂时异常，订单不会被自动关闭；请稍后继续查询。',
   NETWORK_ERROR: '网络异常，暂时无法确认订单状态。请勿重复付款，稍后继续查询。',

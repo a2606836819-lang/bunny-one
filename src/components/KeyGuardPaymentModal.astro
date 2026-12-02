@@ -50,6 +50,9 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
           <p class="text-sm font-bold">真实支付联调 · 0.01 元测试交易</p>
           <p class="mt-1 text-xs leading-5">仅限负责人显式进入。正式商品售价仍为 ¥6.80；测试交付不是正式软件授权。</p>
         </div>
+        <p id="kg-payment-test-origin" class="mt-3 hidden rounded-xl border border-rose-300 bg-rose-50 px-3 py-3 text-xs font-semibold leading-5 text-rose-900" role="status">
+          当前环境仅供界面预览：该来源未获支付测试授权，真实订单创建按钮已禁用。请使用负责人允许的正式域名进行联调。
+        </p>
 
         <form id="kg-payment-test-form" class="mt-4 space-y-4" novalidate>
           <div>
@@ -111,7 +114,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     saveTestOrderSession,
     transitionPaymentState,
   } from '../lib/keyguard-payment/payment-flow.mjs';
-  import { TEST_ENTRY_PARAM, TEST_ORDER_AMOUNT_FEN, TEST_POLL_INTERVAL_MS, findWebTestEndpoint, testErrorMessage } from '../lib/keyguard-payment/payment-config.mjs';
+  import { TEST_ENTRY_PARAM, TEST_ORDER_AMOUNT_FEN, TEST_POLL_INTERVAL_MS, findWebTestEndpoint, isAllowedTestOrigin, testErrorMessage } from '../lib/keyguard-payment/payment-config.mjs';
   import { createWebTestPaymentAdapter } from '../lib/keyguard-payment/web-test-adapter.mjs';
 
   const modal = document.getElementById('kg-payment-modal');
@@ -126,6 +129,8 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
   const devLicenseCode = document.getElementById('kg-payment-dev-code');
   const devCopyStatus = document.getElementById('kg-payment-dev-copy-status');
   const testPanel = document.getElementById('kg-payment-test-panel');
+  const testOriginNotice = document.getElementById('kg-payment-test-origin');
+  const paymentTitle = document.getElementById('kg-payment-title');
   const testForm = document.getElementById('kg-payment-test-form');
   const testFormWrap = testForm;
   const testKeyInput = document.getElementById('kg-payment-test-key');
@@ -154,6 +159,8 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const pendingTestSession = isDevMock ? null : restoreTestOrderSession(storage);
     const testEntryRequested = !isDevMock && params.get(TEST_ENTRY_PARAM) === '1';
     const checkoutMode = isDevMock ? 'mock' : (testEntryRequested || pendingTestSession ? 'test' : 'normal');
+    const testOriginAllowed = isAllowedTestOrigin(window.location.origin);
+    const testPreviewOnly = checkoutMode === 'test' && !testOriginAllowed;
     const webTestApi = createWebTestPaymentAdapter();
     let mockApi = null;
     let mockStatusMessages = {};
@@ -197,6 +204,12 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       devPanel?.classList.toggle('hidden', checkoutMode !== 'mock');
       testPanel?.classList.toggle('hidden', checkoutMode !== 'test');
       modeBadge?.classList.toggle('hidden', checkoutMode !== 'test');
+      testOriginNotice?.classList.toggle('hidden', !testPreviewOnly);
+      if (paymentTitle) {
+        paymentTitle.textContent = checkoutMode === 'test'
+          ? 'KeyGuard 支付联调 · ¥0.01 测试交易'
+          : '购买 KeyGuard · ¥6.8';
+      }
     };
 
     const renderMock = () => {
@@ -220,13 +233,14 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       const [title, detail] = testStatusMessages[state] || testStatusMessages[PAYMENT_STATES.ERROR];
       const active = isActivePaymentState(state);
       testStatus.textContent = testQueryPaused && active ? '自动查询已暂停' : title;
-      testDetail.textContent = testDetailOverride || detail;
+      testDetail.textContent = testDetailOverride
+        || (testPreviewOnly ? '当前环境仅供界面预览，不会创建真实订单。' : detail);
       testOrderLabel.textContent = order ? `测试订单：${order.orderId} · ${endpointLabel(order.endpointId)}` : '';
       testFormWrap.classList.toggle('hidden', Boolean(order));
       const formDisabled = Boolean(order) || createInFlight || state !== PAYMENT_STATES.IDLE;
       testKeyInput.disabled = formDisabled;
       testEndpointSelect.disabled = formDisabled;
-      testCreateButton.disabled = formDisabled;
+      testCreateButton.disabled = formDisabled || !testOriginAllowed;
       testQrPanel.classList.toggle('hidden', !(state === PAYMENT_STATES.QR && order?.qrCode));
       testLicensePanel.classList.toggle('hidden', state !== PAYMENT_STATES.DELIVERED || !currentCode);
       testContinue.classList.toggle('hidden', !(testQueryPaused && active));
@@ -350,6 +364,11 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const createTestOrder = async () => {
       if (checkoutMode !== 'test' || !isModalOpen || order || createInFlight
         || !canCreatePaymentOrder(state)) return;
+      if (!testOriginAllowed) {
+        testDetailOverride = testErrorMessage('ORIGIN_DENIED');
+        renderTest();
+        return;
+      }
       const passphrase = testKeyInput.value.trim();
       testKeyInput.value = '';
       if (!passphrase) {
@@ -383,7 +402,9 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         renderTest();
       } catch (error) {
         const code = error?.code || 'INTERNAL_ERROR';
-        const hasCredentials = Boolean(error?.orderId && error?.token);
+        const definitiveCodes = ['ORIGIN_DENIED', 'TEST_ACCESS_DENIED', 'NOT_CONFIGURED', 'STOCK_OR_TEST_LIMIT', 'MISSING_TEST_KEY'];
+        const definitive = definitiveCodes.includes(code);
+        const hasCredentials = !definitive && Boolean(error?.orderId && error?.token);
         if (hasCredentials) {
           order = {
             kind: 'web-test',
@@ -401,12 +422,14 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
           startAutoPolling();
           void poller.pollNow();
         } else {
-          if (['ORIGIN_DENIED', 'TEST_ACCESS_DENIED', 'NOT_CONFIGURED', 'STOCK_OR_TEST_LIMIT', 'MISSING_TEST_KEY'].includes(code)) {
+          if (definitive) {
             state = PAYMENT_STATES.IDLE;
           } else {
             setState(PAYMENT_STATES.ERROR);
           }
-          testDetailOverride = testErrorMessage(code);
+          testDetailOverride = definitive
+            ? `${testErrorMessage(code)} 本次没有进入可恢复的订单流程。`
+            : `${testErrorMessage(code)} 请保留页面并联系负责人核实。`;
         }
       } finally {
         createInFlight = false;

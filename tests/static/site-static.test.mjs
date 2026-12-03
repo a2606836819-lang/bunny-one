@@ -176,7 +176,7 @@ test('asset sizes, duplicate content, and external resource hosts are inventorie
   const largestBuildFiles = distAssets.sort((a, b) => b.bytes - a.bytes).slice(0, 5);
   console.log(`Public assets: ${assets.reduce((sum, asset) => sum + asset.bytes, 0)} bytes; top 5: ${JSON.stringify(largest)}; duplicate-content groups: ${JSON.stringify(duplicates)}. Build output: ${distAssets.reduce((sum, asset) => sum + asset.bytes, 0)} bytes; top 5: ${JSON.stringify(largestBuildFiles)}. External script/stylesheet hosts: ${[...new Set(externalRefs.map((x) => x.host))].join(', ')}`);
 });
-test('KeyGuard checkout keeps normal sales offline and isolates test mode', () => {
+test('KeyGuard checkout uses the production Worker and keeps legacy low-price testing build-gated', () => {
   const productSource = read('src/components/KeyGuardProduct.astro');
   assert.equal((productSource.match(/data-keyguard-purchase/g) || []).length, 4, 'all four existing purchase entries should open the shared dialog');
   assert.match(productSource, /KeyGuardPaymentModal/);
@@ -187,7 +187,9 @@ test('KeyGuard checkout keeps normal sales offline and isolates test mode', () =
   assert.match(modalSource, /真实支付联调 · 0\.01 元测试交易/);
   assert.match(modalSource, /测试金额：¥0\.01（1 分）/);
   assert.match(modalSource, /购买 KeyGuard · ¥6\.8/);
-  assert.match(modalSource, /在线支付尚未接入/);
+  assert.match(modalSource, /id="kg-payment-production-create"/);
+  const productionAdapterSource = read('src/lib/keyguard-payment/production-payment-adapter.mjs');
+  assert.match(productionAdapterSource, /keyguard-pay-v1\.a2606836819\.workers\.dev/);
   assert.match(modalSource, /KeyGuard 支付联调 · ¥0\.01 测试交易/);
   assert.match(modalSource, /isAllowedTestOrigin/);
   assert.match(modalSource, /id="kg-payment-test-origin"/);
@@ -197,9 +199,10 @@ test('KeyGuard checkout keeps normal sales offline and isolates test mode', () =
   assert.equal((modalSource.match(/if \(!testOriginAllowed\) return;/g) || []).length, 2, 'preview origins must not start polling or query orders');
   assert.match(modalSource, /当前环境仅供界面预览，不会查询或创建真实订单。/);
   assert.match(modalSource, /hasTestEntry\(window\.location\.search, window\.location\.hash\)/, 'test entry must support hosts that reject query strings');
+  assert.match(modalSource, /PUBLIC_KEYGUARD_LEGACY_TEST_ENABLED === 'true'/, 'legacy 1-fen test entry must be off in normal production builds');
 
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
-  assert.match(productHtml, /在线支付尚未接入/);
+  assert.match(productHtml, /KeyGuard 在线购买/);
   assert.match(productHtml, /微信联系购买 · bunny1442/);
   assert.match(productHtml, /购买 KeyGuard · ¥6\.8/);
   assert.match(productHtml, /创建 0\.01 元测试订单/);
@@ -219,27 +222,27 @@ test('KeyGuard checkout keeps normal sales offline and isolates test mode', () =
   scan(dist);
 });
 
-test('KeyGuard candidate download metadata is accurate and unpublished until release review', () => {
-  assert.equal(keyguardRelease.version, 'v1.0.0-rc.3');
-  assert.equal(keyguardRelease.fileSizeBytes, 20_216_623);
-  assert.equal(keyguardRelease.sha256, '0627BEA584B6FCA94E5F617B41FA5C9AB91F5804C828A4E4DD36DF075D23977C');
-  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.0_rc\.3_candidate\.zip$/);
+test('KeyGuard prepared v1.0.0 download metadata is accurate and remains unpublished pending license confirmation', () => {
+  assert.equal(keyguardRelease.version, 'v1.0.0');
+  assert.equal(keyguardRelease.fileSizeBytes, 16_823_601);
+  assert.equal(keyguardRelease.sha256, '5BEBED72E78FCF6CFEE669053CE850D0461647550A85B517F0C4DFF78B2C335A');
+  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.0_windows_x64\.zip$/);
 
   const publicFile = path.join(root, 'public', keyguardRelease.downloadPath.slice(1));
   const builtFile = path.join(dist, keyguardRelease.downloadPath.slice(1));
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
 
-  assert.match(productHtml, /候选测试版本/);
-  assert.match(productHtml, /待完成 KG-REL-001 发行检查/);
+  assert.match(productHtml, /v1\.0\.0 发行准备包/);
+  assert.match(productHtml, /待负责人确认 Microsoft Visual Studio 再分发许可/);
   assert.match(productHtml, /Windows 10 \/ 11，64 位/);
   assert.match(productHtml, /首次运行提供 3 天免费试用/);
-  assert.match(productHtml, /20,216,623 字节（19\.28 MiB）/);
+  assert.match(productHtml, /16,823,601 字节（16\.04 MiB）/);
   assert.match(productHtml, new RegExp(keyguardRelease.sha256));
 
-  if (process.env.KEYGUARD_CANDIDATE_ARCHIVE) {
-    const candidate = fs.readFileSync(process.env.KEYGUARD_CANDIDATE_ARCHIVE);
-    assert.equal(candidate.length, keyguardRelease.fileSizeBytes, 'source candidate size does not match release metadata');
-    assert.equal(createHash('sha256').update(candidate).digest('hex').toUpperCase(), keyguardRelease.sha256, 'source candidate SHA-256 does not match release metadata');
+  if (process.env.KEYGUARD_RELEASE_ARCHIVE) {
+    const candidate = fs.readFileSync(process.env.KEYGUARD_RELEASE_ARCHIVE);
+    assert.equal(candidate.length, keyguardRelease.fileSizeBytes, 'source release size does not match release metadata');
+    assert.equal(createHash('sha256').update(candidate).digest('hex').toUpperCase(), keyguardRelease.sha256, 'source release SHA-256 does not match release metadata');
   }
 
   if (keyguardRelease.downloadApproved) {
@@ -254,7 +257,7 @@ test('KeyGuard candidate download metadata is accurate and unpublished until rel
   } else {
     assert.equal(fs.existsSync(publicFile), false, 'unreviewed candidate ZIP must not be placed in public assets');
     assert.equal(fs.existsSync(builtFile), false, 'unreviewed candidate ZIP must not enter the production build');
-    assert.match(productHtml, /候选包待发行检查/);
+    assert.match(productHtml, /发行许可待确认/);
     assert.doesNotMatch(productHtml, new RegExp(`href="${keyguardRelease.downloadPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
   }
 });

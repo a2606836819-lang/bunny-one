@@ -32,6 +32,7 @@ import {
   testErrorMessage,
 } from '../../src/lib/keyguard-payment/payment-config.mjs';
 import { WebTestApiError, createWebTestPaymentAdapter } from '../../src/lib/keyguard-payment/web-test-adapter.mjs';
+import { ProductionPaymentError, PRODUCTION_API_BASE, PRODUCTION_ORDER_ATTEMPT_KEY, PRODUCTION_ORDER_SESSION_KEY, createProductionPaymentAdapter, saveProductionOrderAttempt, restoreProductionOrderAttempt, clearProductionOrderAttempt, saveProductionOrderSession, restoreProductionOrderSession } from '../../src/lib/keyguard-payment/production-payment-adapter.mjs';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -629,4 +630,72 @@ test('new real-test transitions preserve confirmation before delivery', () => {
   assert.equal(transitionPaymentState(PAYMENT_STATES.QR, PAYMENT_STATES.PAID_PENDING_DELIVERY), PAYMENT_STATES.PAID_PENDING_DELIVERY);
   assert.equal(transitionPaymentState(PAYMENT_STATES.PAID_PENDING_DELIVERY, PAYMENT_STATES.EXPIRED), PAYMENT_STATES.EXPIRED);
   assert.throws(() => transitionPaymentState(PAYMENT_STATES.QR, PAYMENT_STATES.DELIVERED), /Invalid payment transition/);
+});
+const productionOrder = (overrides = {}) => ({
+  orderId: `KGPROD${'a'.repeat(24)}`,
+  token: 'b'.repeat(64), status: 'PENDING', mode: 'LIVE', amountFen: 680,
+  qrCode: 'https://api.xunhupay.com/qrcode/verified.png',
+  payUrl: 'https://api.xunhupay.com/payment/verified', signatureVerified: true,
+  ...overrides,
+});
+
+test('production adapter sends only the opaque idempotency key and accepts server-selected LIVE amount', async () => {
+  const fetchFn = fakeFetch(async (_url, options) => jsonResponse(productionOrder()));
+  const adapter = createProductionPaymentAdapter({ fetchFn });
+  const result = await adapter.createOrder({ idempotencyKey: 'c'.repeat(64) });
+  assert.equal(result.mode, 'LIVE');
+  assert.equal(result.amountFen, 680);
+  assert.equal(fetchFn.calls[0].url, `${PRODUCTION_API_BASE}/api/web/create-order`);
+  assert.deepEqual(JSON.parse(fetchFn.calls[0].options.body), { idempotencyKey: 'c'.repeat(64) });
+  assert.equal(fetchFn.calls[0].options.credentials, 'omit');
+  assert.equal('Authorization' in fetchFn.calls[0].options.headers, false);
+});
+
+test('production adapter validates acceptance price and rejects unsigned, client-priced, or non-HTTPS responses', async () => {
+  const valid = productionOrder({ mode: 'ACCEPTANCE', amountFen: 1 });
+  const adapter = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse(valid)) });
+  assert.equal((await adapter.createOrder({ idempotencyKey: 'd'.repeat(64) })).amountFen, 1);
+  for (const bad of [
+    { ...valid, amountFen: 680 }, { ...valid, mode: 'PAYMENT_TEST' },
+    { ...valid, signatureVerified: false }, { ...valid, payUrl: 'javascript:alert(1)' },
+    { ...valid, qrCode: 'http://api.xunhupay.com/qr' },
+  ]) {
+    const api = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse(bad)) });
+    await assert.rejects(api.createOrder({ idempotencyKey: 'd'.repeat(64) }), error => error instanceof ProductionPaymentError && error.code === 'INVALID_CREATE_RESPONSE');
+  }
+});
+
+test('production adapter maps CLOSED errors and preserves uncertain request identity', async () => {
+  const closed = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse({ error: 'CHECKOUT_CLOSED' }, { ok: false, status: 503 })) });
+  await assert.rejects(closed.createOrder({ idempotencyKey: 'e'.repeat(64) }), error => error.code === 'CHECKOUT_CLOSED');
+  const uncertain = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => { throw new Error('offline'); }) });
+  await assert.rejects(uncertain.createOrder({ idempotencyKey: 'f'.repeat(64) }), error => error.code === 'CREATE_UNCERTAIN');
+});
+
+test('production order retrieval requires matching order, mode and a valid deadline for delivered codes', async () => {
+  const orderId = `KGPROD${'a'.repeat(24)}`;
+  const ok = { orderId, status: 'DELIVERED', mode: 'LIVE', licenseCode: 'KG1.actual-delivery', licenseValidUntilUtc: '2027-01-01T00:00:00Z' };
+  const adapter = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse(ok)) });
+  assert.equal((await adapter.getOrderStatus({ orderId, token: 'b'.repeat(64), mode: 'LIVE' })).licenseValidUntilUtc, ok.licenseValidUntilUtc);
+  for (const bad of [{ ...ok, orderId: 'wrong' }, { ...ok, mode: 'ACCEPTANCE' }, { ...ok, licenseValidUntilUtc: '' }]) {
+    const api = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse(bad)) });
+    await assert.rejects(api.getOrderStatus({ orderId, token: 'b'.repeat(64), mode: 'LIVE' }), error => error.code === 'INVALID_ORDER_RESPONSE');
+  }
+});
+
+test('production checkout session restores only private order credentials and never stores delivered license code', () => {
+  const storage = memoryStorage();
+  const attempt = { idempotencyKey: '9'.repeat(64) };
+  assert.equal(saveProductionOrderAttempt(storage, attempt), true);
+  assert.deepEqual(restoreProductionOrderAttempt(storage), attempt);
+  const session = { ...productionOrder(), idempotencyKey: attempt.idempotencyKey, createdAt: 1_800_000_000_000 };
+  assert.equal(saveProductionOrderSession(storage, session), true);
+  const restored = restoreProductionOrderSession(storage);
+  assert.equal(restored.token, session.token);
+  assert.equal(restored.status, 'PENDING');
+  assert.equal(JSON.stringify(restored).includes('licenseCode'), false);
+  assert.equal(storage.raw(PRODUCTION_ORDER_SESSION_KEY).includes('licenseCode'), false);
+  clearProductionOrderAttempt(storage);
+  assert.equal(restoreProductionOrderAttempt(storage), null);
+  assert.equal(storage.raw(PRODUCTION_ORDER_ATTEMPT_KEY), undefined);
 });

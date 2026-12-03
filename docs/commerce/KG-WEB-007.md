@@ -64,3 +64,19 @@
 - 新版支付 Worker 地址、部署状态及实际幂等 API 行为待支付模块提供；本地 mock 单测不能代替线上契约联调。
 - KG-REL-004 正式发行批准尚未提供，故正式下载链接、版本、文件大小和 SHA-256 未更改。
 - 浏览器 E2E 未实际执行（项目未安装 Playwright）；未真实付款、未使用真实授权码、未构建发行包、未部署网站。
+
+## KG-FINAL-001 跟进 · 2026-12-03
+
+KG-PAY-013 正式 Worker 已提供，网站现已完成生产下单与订单查询接入，以上早期“等待地址/普通模式离线”描述由本节更新：
+
+- API：https://keyguard-pay-v1.a2606836819.workers.dev。
+- 创建 POST /api/web/create-order，JSON 仅含 {"idempotencyKey":"<64 位小写 hex>"}；金额不由网页发送。LIVE 固定 680 分，ACCEPTANCE 固定 1 分，且由 Worker 的负责人 IP 白名单限制。
+- 查询 POST /api/web/order，JSON {"orderId":"…","token":"…"}。只在 DELIVERED 时显示真实码和 licenseValidUntilUtc。
+- 浏览器只使用 HTTPS Worker 地址，credentials omit，不携带商户凭证；订单凭证与幂等键仅保留在当前标签页 sessionStorage，授权码不保存。
+- 下单不确定时按钮复用原幂等键；不自动切换入口或创建新订单。关闭支付、待交付、网络异常、二维码状态、交付及截止时间均有对应界面。
+- 旧 0.01 元测试 UI/接口仍在代码中，但正常生产构建默认不能通过 URL 参数进入；只有显式构建 PUBLIC_KEYGUARD_LEGACY_TEST_ENABLED=true 才开放该旧入口。受控实测入口仍需支付 Worker IP 白名单，不向公网访客开放低价。
+- 本地非交易健康检查确认 Worker version=1.0.0-kg-pay-013、salesMode=CLOSED、checkoutOpen=false、configured=false、inventoryReady=false；Vercel 来源 CORS OPTIONS 返回 204。未调用创建订单 API。
+- npm test：Astro 构建和 51 项测试通过。未执行浏览器 E2E、真实付款或部署。
+- v1.0.0 KG-REL-006 准备 ZIP 已核对，但 Microsoft Visual Studio 运行库再分发许可仍待负责人确认；downloadApproved=false，未复制 ZIP 到 public/。
+
+部署前应另行确认 Vercel 账号不是 Hobby 免费计划；其官方条款将 Hobby 限定为个人/非商业使用。帽子云当前公开条款亦限制为个人非商业使用。若继续在两者托管销售页/软件，负责人需要确认已使用允许商业活动的付费/授权方案，或改用获准的商业托管。见 KG-FINAL-001 报告。

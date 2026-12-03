@@ -86,6 +86,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         <div id="kg-payment-test-license" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <p class="text-sm font-bold text-emerald-900">测试交付完成 · 非正式授权</p>
           <p class="mt-1 text-xs leading-5 text-emerald-800">以下为接口返回的模拟授权码，仅用于联调验证，不得作为正式销售或客户授权。</p>
+          <p id="kg-payment-test-valid-until" class="mt-2 hidden break-words text-xs font-medium leading-5 text-emerald-900"></p>
           <code id="kg-payment-test-code" class="mt-2 block break-all rounded bg-white p-2 font-mono text-xs text-slate-700"></code>
           <button id="kg-payment-test-copy" class="mt-3 min-h-10 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800" type="button">复制测试授权码</button>
           <span id="kg-payment-test-copy-status" class="ml-2 text-xs text-emerald-800" aria-live="polite"></span>
@@ -108,9 +109,13 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     canCreatePaymentOrder,
     classifyTestOrderStatus,
     clearDevPaymentSession,
+    clearTestOrderAttempt,
+    createIdempotencyKey,
     createSingleFlightPoller,
     isActivePaymentState,
+    restoreTestOrderAttempt,
     restoreTestOrderSession,
+    saveTestOrderAttempt,
     saveTestOrderSession,
     transitionPaymentState,
   } from '../lib/keyguard-payment/payment-flow.mjs';
@@ -157,8 +162,9 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const isDevMock = import.meta.env.DEV && params.get('kg-payment-mock') === '1';
     const storage = (() => { try { return window.sessionStorage; } catch { return null; } })();
     const pendingTestSession = isDevMock ? null : restoreTestOrderSession(storage);
+    const pendingTestAttempt = isDevMock || pendingTestSession ? null : restoreTestOrderAttempt(storage);
     const testEntryRequested = !isDevMock && hasTestEntry(window.location.search, window.location.hash);
-    const checkoutMode = isDevMock ? 'mock' : (testEntryRequested || pendingTestSession ? 'test' : 'normal');
+    const checkoutMode = isDevMock ? 'mock' : (testEntryRequested || pendingTestSession || pendingTestAttempt ? 'test' : 'normal');
     const testOriginAllowed = isAllowedTestOrigin(window.location.origin);
     const testPreviewOnly = checkoutMode === 'test' && !testOriginAllowed;
     const webTestApi = createWebTestPaymentAdapter();
@@ -168,12 +174,14 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     let state = PAYMENT_STATES.IDLE;
     let order = null;
     let currentCode = '';
+    let currentLicenseValidUntilUtc = '';
     let createInFlight = false;
     let lastTrigger = null;
     let previousBodyOverflow = '';
     let isModalOpen = false;
     let restoreAttempted = false;
     let pendingRestore = pendingTestSession;
+    let pendingCreateAttempt = pendingTestAttempt;
     let testQueryPaused = false;
     let testDetailOverride = '';
     let testSignatureVerified = false;
@@ -198,6 +206,13 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     };
 
     const endpointLabel = (endpointId) => findWebTestEndpoint(endpointId)?.label || '未知入口';
+    if (pendingCreateAttempt && testEndpointSelect) {
+      testEndpointSelect.value = pendingCreateAttempt.endpointId;
+      const originalEndpoint = findWebTestEndpoint(pendingCreateAttempt.endpointId);
+      if (originalEndpoint?.idempotentOrderRetry !== true) {
+        testDetailOverride = '发现尚未确认的下单请求。当前支付接口尚未确认支持幂等重试，暂不重复发送；请等待支付模块提供新版接口或联系负责人核实。';
+      }
+    }
 
     const setPanels = () => {
       prodFallback?.classList.toggle('hidden', checkoutMode !== 'normal');
@@ -239,8 +254,10 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       testFormWrap.classList.toggle('hidden', Boolean(order));
       const formDisabled = Boolean(order) || createInFlight || state !== PAYMENT_STATES.IDLE;
       testKeyInput.disabled = formDisabled;
-      testEndpointSelect.disabled = formDisabled;
-      testCreateButton.disabled = formDisabled || !testOriginAllowed;
+      testEndpointSelect.disabled = formDisabled || Boolean(pendingCreateAttempt);
+      const retryIsSafe = !pendingCreateAttempt || findWebTestEndpoint(pendingCreateAttempt.endpointId)?.idempotentOrderRetry === true;
+      testCreateButton.disabled = formDisabled || !testOriginAllowed || !retryIsSafe;
+      testCreateButton.textContent = pendingCreateAttempt ? '继续确认原下单请求' : '创建 0.01 元测试订单';
       testQrPanel.classList.toggle('hidden', !(state === PAYMENT_STATES.QR && order?.qrCode));
       testLicensePanel.classList.toggle('hidden', state !== PAYMENT_STATES.DELIVERED || !currentCode);
       testContinue.classList.toggle('hidden', !(testQueryPaused && active));
@@ -248,6 +265,12 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       testAmount.textContent = `测试金额：¥0.01（${testAmountFen} 分）`;
       testSignature.textContent = testSignatureVerified ? '接口签名校验通过' : '';
       if (state === PAYMENT_STATES.DELIVERED && currentCode) testLicenseCode.textContent = currentCode;
+      const deadlineLabel = document.getElementById('kg-payment-test-valid-until');
+      deadlineLabel?.classList.toggle('hidden', !currentLicenseValidUntilUtc);
+      if (deadlineLabel && currentLicenseValidUntilUtc) {
+        const localTime = new Date(currentLicenseValidUntilUtc).toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' });
+        deadlineLabel.textContent = `授权有效截止：${localTime}（本地时间） · UTC ${currentLicenseValidUntilUtc}`;
+      }
     };
 
     const render = () => {
@@ -305,6 +328,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
       if (kind === 'delivered') {
         currentCode = result.licenseCode;
+        currentLicenseValidUntilUtc = result.licenseValidUntilUtc;
         if (state === PAYMENT_STATES.QR || state === PAYMENT_STATES.CONFIRMING) {
           setState(PAYMENT_STATES.PAID_PENDING_DELIVERY);
         }
@@ -379,22 +403,50 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         return;
       }
       const endpointId = testEndpointSelect.value;
+      if (pendingCreateAttempt && findWebTestEndpoint(pendingCreateAttempt.endpointId)?.idempotentOrderRetry !== true) {
+        testDetailOverride = '当前接口尚未确认支持幂等重试；为避免重复创建订单，未再次发送请求。请联系负责人核实原订单。';
+        renderTest();
+        return;
+      }
+      if (pendingCreateAttempt && endpointId !== pendingCreateAttempt.endpointId) {
+        testDetailOverride = '存在尚未确认的原下单请求。请使用原接口入口继续，不能更换入口创建新订单。';
+        renderTest();
+        return;
+      }
       if (!findWebTestEndpoint(endpointId)) {
         testDetailOverride = testErrorMessage('NOT_CONFIGURED');
         renderTest();
         return;
       }
 
+      if (!pendingCreateAttempt) {
+        try {
+          pendingCreateAttempt = { endpointId, idempotencyKey: createIdempotencyKey() };
+        } catch {
+          testDetailOverride = '当前环境无法生成安全的幂等键，未发送下单请求。';
+          renderTest();
+          return;
+        }
+        if (!saveTestOrderAttempt(storage, pendingCreateAttempt)) {
+          pendingCreateAttempt = null;
+          testDetailOverride = '浏览器无法安全保存本次下单标识，未发送请求。请检查当前浏览器的会话存储设置后重试。';
+          renderTest();
+          return;
+        }
+      }
+
       createInFlight = true;
       testDetailOverride = '';
       setState(PAYMENT_STATES.CREATING);
       try {
-        const created = await webTestApi.createOrder({ passphrase, endpointId });
-        order = { kind: 'web-test', ...created, createdAt: Date.now(), reviewRequired: false };
+        const created = await webTestApi.createOrder({ passphrase, endpointId, idempotencyKey: pendingCreateAttempt.idempotencyKey });
+        order = { kind: 'web-test', ...created, idempotencyKey: pendingCreateAttempt.idempotencyKey, createdAt: Date.now(), reviewRequired: false };
         currentCode = '';
+        currentLicenseValidUntilUtc = '';
         testSignatureVerified = created.signatureVerified;
         testAmountFen = created.amountFen;
         const saved = saveTestOrderSession(storage, order);
+        if (saved) { clearTestOrderAttempt(storage); pendingCreateAttempt = null; }
         setState(PAYMENT_STATES.QR);
         testDetailOverride = saved
           ? '测试订单已创建；刷新本标签页后可继续查询原订单，新建订单需重新输入口令。'
@@ -412,10 +464,12 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
             orderId: error.orderId,
             token: error.token,
             endpointId,
+            idempotencyKey: pendingCreateAttempt?.idempotencyKey,
             createdAt: Date.now(),
             reviewRequired: false,
           };
           const saved = saveTestOrderSession(storage, order);
+          if (saved) { clearTestOrderAttempt(storage); pendingCreateAttempt = null; }
           setState(PAYMENT_STATES.CONFIRMING);
           testDetailOverride = code === 'CREATE_UNCERTAIN'
             ? `下单结果不确定，已保留订单信息并继续查询原订单。${saved ? '' : ' 查询凭证无法保存，请保持页面打开。'}`
@@ -424,13 +478,15 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
           void poller.pollNow();
         } else {
           if (definitive) {
+            clearTestOrderAttempt(storage);
+            pendingCreateAttempt = null;
             state = PAYMENT_STATES.IDLE;
           } else {
             setState(PAYMENT_STATES.ERROR);
           }
           testDetailOverride = definitive
             ? `${testErrorMessage(code)} 本次没有进入可恢复的订单流程。`
-            : `${testErrorMessage(code)} 请保留页面并联系负责人核实。`;
+            : `${testErrorMessage(code)} 已保留本次幂等标识，请勿更换入口或创建另一笔订单；联系负责人核实。`;
         }
       } finally {
         createInFlight = false;
@@ -571,7 +627,9 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         if (!restoreAttempted) {
           restoreAttempted = true;
           if (!restoreTestOrder()) {
-            testDetailOverride = '';
+            testDetailOverride = pendingCreateAttempt && findWebTestEndpoint(pendingCreateAttempt.endpointId)?.idempotentOrderRetry !== true
+              ? '发现尚未确认的下单请求。当前支付接口尚未确认支持幂等重试，暂不重复发送；请等待新版接口地址后再继续。'
+              : '';
             renderTest();
             testKeyInput.focus();
           }

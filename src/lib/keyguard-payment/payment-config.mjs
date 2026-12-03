@@ -1,5 +1,6 @@
 export const TEST_ENTRY_PARAM = 'kg-payment-test';
 export const TEST_ORDER_SESSION_KEY = 'keyguard.checkout.test.v1';
+export const TEST_ORDER_ATTEMPT_KEY = 'keyguard.checkout.test.attempt.v1';
 export const TEST_ORDER_AMOUNT_FEN = 1;
 export const TEST_POLL_INTERVAL_MS = 3000;
 export const TEST_POLL_WINDOW_MS = 5 * 60 * 1000;
@@ -9,11 +10,15 @@ export const WEB_TEST_ENDPOINTS = Object.freeze([
     id: 'primary',
     label: '主入口',
     baseUrl: 'https://bunny-10e3q3nv.maozi.io',
+    idempotentOrderRetry: false,
+    requiresLicenseDeadline: false,
   }),
   Object.freeze({
     id: 'backup',
     label: '备用 Worker',
     baseUrl: 'https://keyguard-pay-test.a2606836819.workers.dev',
+    idempotentOrderRetry: false,
+    requiresLicenseDeadline: false,
   }),
 ]);
 

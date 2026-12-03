@@ -71,14 +71,29 @@ function assertCreateOrder(body, endpointId) {
   };
 }
 
-function assertOrderStatus(body, requestedOrderId) {
+function isUtcTimestamp(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)) return false;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return false;
+  const fractional = value.match(/\.(\d{1,3})Z$/);
+  const canonical = fractional
+    ? value.replace(/\.(\d{1,3})Z$/, (_, digits) => `.${digits.padEnd(3, '0')}Z`)
+    : value.replace(/Z$/, '.000Z');
+  return new Date(timestamp).toISOString() === canonical;
+}
+
+function assertOrderStatus(body, requestedOrderId, requiresLicenseDeadline) {
   if (!body || typeof body !== 'object') {
     throw new WebTestApiError('INVALID_ORDER_RESPONSE');
   }
   const licenseCode = body.licenseCode == null ? '' : body.licenseCode;
+  const licenseValidUntilUtc = body.licenseValidUntilUtc == null ? '' : body.licenseValidUntilUtc;
+  const deliveredWithCode = typeof body.status === 'string' && body.status.toUpperCase() === 'DELIVERED' && Boolean(licenseCode);
   if (body.orderId !== requestedOrderId || !isText(body.status, 32)
     || !isExpectedTestMode(body.mode) || typeof licenseCode !== 'string'
-    || licenseCode.length > 8192 || (body.source != null && typeof body.source !== 'string')) {
+    || licenseCode.length > 8192 || (body.source != null && typeof body.source !== 'string')
+    || (licenseValidUntilUtc !== '' && !isUtcTimestamp(licenseValidUntilUtc))
+    || (deliveredWithCode && requiresLicenseDeadline && !isUtcTimestamp(licenseValidUntilUtc))) {
     throw new WebTestApiError('INVALID_ORDER_RESPONSE');
   }
   return {
@@ -86,12 +101,13 @@ function assertOrderStatus(body, requestedOrderId) {
     status: body.status,
     mode: body.mode,
     licenseCode,
+    licenseValidUntilUtc,
     source: body.source || '',
   };
 }
 
-export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch } = {}) {
-  if (typeof fetchFn !== 'function') {
+export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch, endpointResolver = findWebTestEndpoint } = {}) {
+  if (typeof fetchFn !== 'function' || typeof endpointResolver !== 'function') {
     throw new TypeError('fetchFn must be a function');
   }
 
@@ -118,17 +134,21 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch } = {})
   };
 
   return Object.freeze({
-    async createOrder({ passphrase, endpointId } = {}) {
-      const endpoint = findWebTestEndpoint(endpointId);
+    async createOrder({ passphrase, endpointId, idempotencyKey } = {}) {
+      const endpoint = endpointResolver(endpointId);
       if (!endpoint) throw new WebTestApiError('NOT_CONFIGURED');
       const key = typeof passphrase === 'string' ? passphrase.trim() : '';
       if (!key || key.length > 4096 || /[\r\n]/.test(key)) {
         throw new WebTestApiError('MISSING_TEST_KEY');
       }
 
+      if (typeof idempotencyKey !== 'string' || !/^[a-f0-9]{64}$/.test(idempotencyKey)) {
+        throw new WebTestApiError('INVALID_IDEMPOTENCY_KEY');
+      }
+
       const { response, body } = await request(
         `${endpoint.baseUrl}/api/web/create-order`,
-        {},
+        { idempotencyKey },
         {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${key}`,
@@ -147,7 +167,7 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch } = {})
     },
 
     async getOrderStatus({ orderId, token, endpointId } = {}) {
-      const endpoint = findWebTestEndpoint(endpointId);
+      const endpoint = endpointResolver(endpointId);
       if (!endpoint || !isText(orderId, 256) || !isText(token, 4096)) {
         throw new WebTestApiError('INVALID_ORDER_RESPONSE');
       }
@@ -165,7 +185,7 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch } = {})
       if (body === null) {
         throw new WebTestApiError('INVALID_ORDER_RESPONSE');
       }
-      return assertOrderStatus(body, orderId);
+      return assertOrderStatus(body, orderId, endpoint.requiresLicenseDeadline === true);
     },
   });
 }

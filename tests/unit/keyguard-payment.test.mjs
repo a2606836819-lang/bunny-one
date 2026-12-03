@@ -7,12 +7,16 @@ import {
   canCreatePaymentOrder,
   classifyTestOrderStatus,
   clearDevPaymentSession,
+  clearTestOrderAttempt,
   clearTestOrderSession,
+  createIdempotencyKey,
   createSingleFlightPoller,
   isActivePaymentState,
   restoreDevPaymentSession,
+  restoreTestOrderAttempt,
   restoreTestOrderSession,
   saveDevPaymentSession,
+  saveTestOrderAttempt,
   saveTestOrderSession,
   transitionPaymentState,
 } from '../../src/lib/keyguard-payment/payment-flow.mjs';
@@ -86,6 +90,10 @@ test('adapter forwards opaque context to injected transport without imposing API
   assert.deepEqual(await adapter.deliverLicense(opaque), { delivered: true });
   assert.deepEqual(calls.map(([name]) => name), ['createOrder', 'getOrderStatus', 'deliverLicense']);
   assert.ok(calls.every(([, value]) => value === opaque));
+});
+
+test('payment transition graph allows a safe return to idle after uncertain create for keyed recovery', () => {
+  assert.equal(transitionPaymentState(PAYMENT_STATES.CREATING, PAYMENT_STATES.IDLE), PAYMENT_STATES.IDLE);
 });
 
 test('payment transition graph rejects skipping confirmation or reopening terminal states', () => {
@@ -192,7 +200,7 @@ test('refresh restoration is mock-only, session-scoped, validated and expiry-awa
 test('web test adapter creates one 0.01 order at the explicitly selected endpoint', async () => {
   const fetchFn = fakeFetch(() => jsonResponse(webTestOrder()));
   const adapter = createWebTestPaymentAdapter({ fetchFn });
-  const result = await adapter.createOrder({ passphrase: '  test-key-value  ', endpointId: 'primary' });
+  const result = await adapter.createOrder({ passphrase: '  test-key-value  ', endpointId: 'primary', idempotencyKey: 'a'.repeat(64) });
 
   assert.equal(fetchFn.calls.length, 1);
   const [{ url, options }] = fetchFn.calls;
@@ -200,7 +208,7 @@ test('web test adapter creates one 0.01 order at the explicitly selected endpoin
   assert.equal(options.method, 'POST');
   assert.equal(options.headers['Content-Type'], 'application/json');
   assert.equal(options.headers.Authorization, 'Bearer test-key-value');
-  assert.equal(options.body, '{}');
+  assert.equal(options.body, JSON.stringify({ idempotencyKey: 'a'.repeat(64) }));
   assert.equal(options.cache, 'no-store');
   assert.equal(options.credentials, 'omit');
   assert.equal(options.redirect, 'error');
@@ -220,7 +228,7 @@ test('web test adapter uses the backup endpoint without fallback or retry', asyn
   const fetchFn = fakeFetch(() => { throw new Error('offline'); });
   const adapter = createWebTestPaymentAdapter({ fetchFn });
   await assert.rejects(
-    adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'backup' }),
+    adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'backup', idempotencyKey: 'b'.repeat(64) }),
     (error) => error instanceof WebTestApiError && error.code === 'CREATE_UNCERTAIN',
   );
   assert.equal(fetchFn.calls.length, 1);
@@ -247,7 +255,7 @@ test('web test adapter rejects wrong amount, non-contract modes, missing signatu
     const fetchFn = fakeFetch(() => jsonResponse(webTestOrder(overrides)));
     const adapter = createWebTestPaymentAdapter({ fetchFn });
     await assert.rejects(
-      adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary', idempotencyKey: 'a'.repeat(64) }),
       (error) => error.code === 'INVALID_TEST_RESPONSE'
         && error.orderId === 'order-100'
         && error.token === (overrides.token === '' ? '' : 'query-token-100'),
@@ -272,7 +280,7 @@ test('web test adapter preserves order credentials from CREATE_UNCERTAIN', async
   }, { ok: false, status: 409 }));
   const adapter = createWebTestPaymentAdapter({ fetchFn });
   await assert.rejects(
-    adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+    adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary', idempotencyKey: 'a'.repeat(64) }),
     (error) => error.code === 'CREATE_UNCERTAIN'
       && error.orderId === 'order-uncertain' && error.token === 'token-uncertain',
   );
@@ -283,21 +291,21 @@ test('error responses are handled by HTTP status and business codes before the m
   const cases = [
     {
       name: 'create origin denied',
-      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary', idempotencyKey: 'a'.repeat(64) }),
       body: { error: 'ORIGIN_DENIED' },
       response: { ok: false, status: 403 },
       expectedCode: 'ORIGIN_DENIED',
     },
     {
       name: 'create business error on HTTP 200',
-      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary', idempotencyKey: 'a'.repeat(64) }),
       body: { error: { code: 'TEST_ACCESS_DENIED' } },
       response: { ok: true, status: 200 },
       expectedCode: 'TEST_ACCESS_DENIED',
     },
     {
       name: 'create server failure without an error code',
-      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary' }),
+      call: (adapter) => adapter.createOrder({ passphrase: 'test-key-value', endpointId: 'primary', idempotencyKey: 'a'.repeat(64) }),
       body: {},
       response: { ok: false, status: 500 },
       expectedCode: 'INTERNAL_ERROR',
@@ -339,6 +347,7 @@ test('web test order query sends no access key and validates the original order'
     status: 'PAID',
     mode: 'PAYMENT_TEST',
     licenseCode: '',
+    licenseValidUntilUtc: '',
     source: 'test-delivery',
   }));
   const adapter = createWebTestPaymentAdapter({ fetchFn });
@@ -358,6 +367,7 @@ test('web test order query sends no access key and validates the original order'
     status: 'PAID',
     mode: 'PAYMENT_TEST',
     licenseCode: '',
+    licenseValidUntilUtc: '',
     source: 'test-delivery',
   });
 
@@ -433,6 +443,61 @@ test('query accepts null licenseCode for PENDING and PAID and classifies both as
   assert.equal(fetchFn.calls.length, 2);
 });
 
+test('idempotency key uses 32 secure random bytes and is persisted with the selected endpoint', () => {
+  const generated = createIdempotencyKey({ getRandomValues(bytes) { bytes.fill(0xab); return bytes; } });
+  assert.equal(generated, 'ab'.repeat(32));
+  const storage = memoryStorage();
+  const attempt = { endpointId: 'primary', idempotencyKey: generated };
+  assert.equal(saveTestOrderAttempt(storage, attempt), true);
+  assert.deepEqual(restoreTestOrderAttempt(storage), { schema: 1, ...attempt });
+  assert.equal(saveTestOrderAttempt(storage, { ...attempt, idempotencyKey: 'bad' }), false);
+  clearTestOrderAttempt(storage);
+  assert.equal(restoreTestOrderAttempt(storage), null);
+  assert.throws(() => createIdempotencyKey({}), /SECURE_RANDOM_UNAVAILABLE/);
+});
+
+test('web test create sends the idempotency key once and refuses malformed keys', async () => {
+  const fetchFn = fakeFetch(() => jsonResponse(webTestOrder()));
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  await adapter.createOrder({ passphrase: 'test-key', endpointId: 'primary', idempotencyKey: 'd'.repeat(64) });
+  assert.deepEqual(JSON.parse(fetchFn.calls[0].options.body), { idempotencyKey: 'd'.repeat(64) });
+  await assert.rejects(adapter.createOrder({ passphrase: 'test-key', endpointId: 'primary', idempotencyKey: 'bad' }), /INVALID_IDEMPOTENCY_KEY/);
+  assert.equal(fetchFn.calls.length, 1);
+});
+
+test('delivered web-test response validates and returns its UTC license deadline', async () => {
+  const valid = '2026-12-03T08:30:00Z';
+  const fetchFn = fakeFetch(() => jsonResponse({
+    orderId: 'order-100', status: 'DELIVERED', mode: 'PAYMENT_TEST',
+    licenseCode: 'KG1.test.mock', licenseValidUntilUtc: valid,
+  }));
+  const adapter = createWebTestPaymentAdapter({ fetchFn });
+  const result = await adapter.getOrderStatus({ orderId: 'order-100', token: 'query-token', endpointId: 'primary' });
+  assert.equal(result.licenseValidUntilUtc, valid);
+
+  for (const invalid of ['2026-12-03 08:30:00Z', '2026-02-30T08:30:00Z', 'not-a-date']) {
+    const badAdapter = createWebTestPaymentAdapter({ fetchFn: fakeFetch(() => jsonResponse({
+      orderId: 'order-100', status: 'DELIVERED', mode: 'PAYMENT_TEST',
+      licenseCode: 'KG1.test.mock', licenseValidUntilUtc: invalid,
+    })) });
+    await assert.rejects(badAdapter.getOrderStatus({ orderId: 'order-100', token: 'query-token', endpointId: 'primary' }), /INVALID_ORDER_RESPONSE/);
+  }
+});
+
+test('new payment API configuration can require a deadline for delivered orders', async () => {
+  const fetchFn = fakeFetch(() => jsonResponse({
+    orderId: 'order-100', status: 'DELIVERED', mode: 'PAYMENT_TEST', licenseCode: 'KG1.test.mock',
+  }));
+  const adapter = createWebTestPaymentAdapter({
+    fetchFn,
+    endpointResolver: id => id === 'primary' ? {
+      id: 'primary', baseUrl: 'https://payments.example.invalid', requiresLicenseDeadline: true,
+    } : null,
+  });
+  await assert.rejects(adapter.getOrderStatus({ orderId: 'order-100', token: 'query-token', endpointId: 'primary' }), /INVALID_ORDER_RESPONSE/);
+  assert.equal(fetchFn.calls[0].url, 'https://payments.example.invalid/api/web/order');
+});
+
 test('test entry accepts query or fragment for query-strict static hosts', () => {
   assert.equal(hasTestEntry('?kg-payment-test=1', ''), true);
   assert.equal(hasTestEntry('', '#kg-payment-test=1'), true);
@@ -448,6 +513,14 @@ test('test entry accepts query or fragment for query-strict static hosts', () =>
   ]) {
     assert.equal(hasTestEntry(search, hash), false, `${search}${hash} should not enable test mode`);
   }
+});
+
+test('legacy test endpoints remain available but do not claim idempotent retry or mandatory deadline support', async () => {
+  const { WEB_TEST_ENDPOINTS } = await import('../../src/lib/keyguard-payment/payment-config.mjs');
+  assert.deepEqual(WEB_TEST_ENDPOINTS.map(({ idempotentOrderRetry, requiresLicenseDeadline }) => ({ idempotentOrderRetry, requiresLicenseDeadline })), [
+    { idempotentOrderRetry: false, requiresLicenseDeadline: false },
+    { idempotentOrderRetry: false, requiresLicenseDeadline: false },
+  ]);
 });
 
 test('test checkout origins are limited to the approved production pages', () => {
@@ -491,6 +564,7 @@ test('test order session stores only order, token, endpoint and timestamps', () 
     endpointId: 'primary',
     createdAt: 1000,
     reviewRequired: true,
+    idempotencyKey: 'c'.repeat(64),
     passphrase: 'must-not-be-saved',
     licenseCode: 'must-not-be-saved',
   };
@@ -498,22 +572,24 @@ test('test order session stores only order, token, endpoint and timestamps', () 
   const raw = storage.raw(TEST_ORDER_SESSION_KEY);
   assert.doesNotMatch(raw, /must-not-be-saved|Bearer|passphrase|licenseCode/i);
   assert.deepEqual(JSON.parse(raw), {
-    schema: 1,
+    schema: 2,
     kind: 'web-test',
     orderId: 'order-100',
     token: 'query-token-100',
     endpointId: 'primary',
     createdAt: 1000,
     reviewRequired: true,
+    idempotencyKey: 'c'.repeat(64),
   });
   assert.deepEqual(restoreTestOrderSession(storage), {
-    schema: 1,
+    schema: 2,
     kind: 'web-test',
     orderId: 'order-100',
     token: 'query-token-100',
     endpointId: 'primary',
     createdAt: 1000,
     reviewRequired: true,
+    idempotencyKey: 'c'.repeat(64),
   });
   assert.equal(saveTestOrderSession(storage, { ...session, endpointId: 'arbitrary.example' }), false);
   assert.equal(saveTestOrderSession(storage, { ...session, token: '' }), false);

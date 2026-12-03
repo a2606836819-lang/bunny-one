@@ -1,4 +1,4 @@
-import { TEST_ORDER_SESSION_KEY, TEST_POLL_WINDOW_MS, findWebTestEndpoint } from './payment-config.mjs';
+import { TEST_ORDER_ATTEMPT_KEY, TEST_ORDER_SESSION_KEY, TEST_POLL_WINDOW_MS, findWebTestEndpoint } from './payment-config.mjs';
 
 export const PAYMENT_STATES = Object.freeze({
   IDLE: 'idle',
@@ -14,7 +14,7 @@ export const PAYMENT_STATES = Object.freeze({
 
 const TRANSITIONS = Object.freeze({
   [PAYMENT_STATES.IDLE]: [PAYMENT_STATES.CREATING, PAYMENT_STATES.UNAVAILABLE],
-  [PAYMENT_STATES.CREATING]: [PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR, PAYMENT_STATES.UNAVAILABLE],
+  [PAYMENT_STATES.CREATING]: [PAYMENT_STATES.IDLE, PAYMENT_STATES.QR, PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR, PAYMENT_STATES.UNAVAILABLE],
   [PAYMENT_STATES.QR]: [PAYMENT_STATES.CONFIRMING, PAYMENT_STATES.PAID_PENDING_DELIVERY, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
   [PAYMENT_STATES.CONFIRMING]: [PAYMENT_STATES.PAID_PENDING_DELIVERY, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
   [PAYMENT_STATES.PAID_PENDING_DELIVERY]: [PAYMENT_STATES.DELIVERED, PAYMENT_STATES.EXPIRED, PAYMENT_STATES.ERROR],
@@ -41,9 +41,56 @@ export function transitionPaymentState(current, next) {
   return next;
 }
 
-// 一笔会话只允许创建一个订单；出错后应先向客服核实，不能直接重新付款。
+// 重新确认创建结果只可复用原幂等键；不得悄悄生成第二笔订单。
 export function canCreatePaymentOrder(state) {
   return state === PAYMENT_STATES.IDLE;
+}
+
+const IDEMPOTENCY_KEY_PATTERN = /^[a-f0-9]{64}$/;
+
+export function createIdempotencyKey(cryptoApi = globalThis.crypto) {
+  if (!cryptoApi || typeof cryptoApi.getRandomValues !== 'function') {
+    throw new Error('SECURE_RANDOM_UNAVAILABLE');
+  }
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(32));
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 32) {
+    throw new Error('SECURE_RANDOM_UNAVAILABLE');
+  }
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function isIdempotencyKey(value) {
+  return typeof value === 'string' && IDEMPOTENCY_KEY_PATTERN.test(value);
+}
+
+export function saveTestOrderAttempt(storage, attempt) {
+  if (!storage || !findWebTestEndpoint(attempt?.endpointId) || !isIdempotencyKey(attempt?.idempotencyKey)) return false;
+  try {
+    storage.setItem(TEST_ORDER_ATTEMPT_KEY, JSON.stringify({
+      schema: 1,
+      endpointId: attempt.endpointId,
+      idempotencyKey: attempt.idempotencyKey,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function restoreTestOrderAttempt(storage) {
+  if (!storage) return null;
+  try {
+    const value = JSON.parse(storage.getItem(TEST_ORDER_ATTEMPT_KEY) || 'null');
+    if (value?.schema !== 1 || !findWebTestEndpoint(value.endpointId)
+      || !isIdempotencyKey(value.idempotencyKey)) return null;
+    return { schema: 1, endpointId: value.endpointId, idempotencyKey: value.idempotencyKey };
+  } catch {
+    return null;
+  }
+}
+
+export function clearTestOrderAttempt(storage) {
+  try { storage?.removeItem(TEST_ORDER_ATTEMPT_KEY); } catch { /* 页面仍可继续工作 */ }
 }
 
 // 单定时器 + single-flight，防止菜单重复打开或慢请求造成并行轮询。
@@ -132,16 +179,18 @@ function isSessionText(value, maxLength) {
 export function saveTestOrderSession(storage, session) {
   if (!storage || session?.kind !== 'web-test' || !findWebTestEndpoint(session.endpointId)) return false;
   if (!isSessionText(session.orderId, 256) || !isSessionText(session.token, 4096)
-    || !Number.isFinite(session.createdAt) || session.createdAt <= 0) return false;
+    || !Number.isFinite(session.createdAt) || session.createdAt <= 0
+    || (session.idempotencyKey != null && !isIdempotencyKey(session.idempotencyKey))) return false;
   try {
     storage.setItem(TEST_ORDER_SESSION_KEY, JSON.stringify({
-      schema: 1,
+      schema: 2,
       kind: 'web-test',
       orderId: session.orderId,
       token: session.token,
       endpointId: session.endpointId,
       createdAt: session.createdAt,
       reviewRequired: session.reviewRequired === true,
+      ...(isIdempotencyKey(session.idempotencyKey) ? { idempotencyKey: session.idempotencyKey } : {}),
     }));
     return true;
   } catch {
@@ -153,18 +202,21 @@ export function restoreTestOrderSession(storage) {
   if (!storage) return null;
   try {
     const value = JSON.parse(storage.getItem(TEST_ORDER_SESSION_KEY) || 'null');
-    if (value?.schema !== 1 || value?.kind !== 'web-test'
+    if (![1, 2].includes(value?.schema) || value?.kind !== 'web-test'
       || !findWebTestEndpoint(value.endpointId)
       || !isSessionText(value.orderId, 256) || !isSessionText(value.token, 4096)
-      || !Number.isFinite(value.createdAt) || value.createdAt <= 0) return null;
+      || !Number.isFinite(value.createdAt) || value.createdAt <= 0
+      || (value.schema === 2 && !isIdempotencyKey(value.idempotencyKey))
+      || (value.idempotencyKey != null && !isIdempotencyKey(value.idempotencyKey))) return null;
     return {
-      schema: 1,
+      schema: value.schema,
       kind: 'web-test',
       orderId: value.orderId,
       token: value.token,
       endpointId: value.endpointId,
       createdAt: value.createdAt,
       reviewRequired: value.reviewRequired === true,
+      ...(isIdempotencyKey(value.idempotencyKey) ? { idempotencyKey: value.idempotencyKey } : {}),
     };
   } catch {
     return null;

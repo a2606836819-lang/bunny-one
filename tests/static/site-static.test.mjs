@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { keyguardRelease } from '../../src/lib/keyguard-release.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = path.join(root, 'dist');
@@ -216,4 +217,44 @@ test('KeyGuard checkout keeps normal sales offline and isolates test mode', () =
     }
   };
   scan(dist);
+});
+
+test('KeyGuard candidate download metadata is accurate and unpublished until release review', () => {
+  assert.equal(keyguardRelease.version, 'v1.0.0-rc.3');
+  assert.equal(keyguardRelease.fileSizeBytes, 20_216_623);
+  assert.equal(keyguardRelease.sha256, '0627BEA584B6FCA94E5F617B41FA5C9AB91F5804C828A4E4DD36DF075D23977C');
+  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.0_rc\.3_candidate\.zip$/);
+
+  const publicFile = path.join(root, 'public', keyguardRelease.downloadPath.slice(1));
+  const builtFile = path.join(dist, keyguardRelease.downloadPath.slice(1));
+  const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
+
+  assert.match(productHtml, /候选测试版本/);
+  assert.match(productHtml, /待完成 KG-REL-001 发行检查/);
+  assert.match(productHtml, /Windows 10 \/ 11，64 位/);
+  assert.match(productHtml, /首次运行提供 3 天免费试用/);
+  assert.match(productHtml, /20,216,623 字节（19\.28 MiB）/);
+  assert.match(productHtml, new RegExp(keyguardRelease.sha256));
+
+  if (process.env.KEYGUARD_CANDIDATE_ARCHIVE) {
+    const candidate = fs.readFileSync(process.env.KEYGUARD_CANDIDATE_ARCHIVE);
+    assert.equal(candidate.length, keyguardRelease.fileSizeBytes, 'source candidate size does not match release metadata');
+    assert.equal(createHash('sha256').update(candidate).digest('hex').toUpperCase(), keyguardRelease.sha256, 'source candidate SHA-256 does not match release metadata');
+  }
+
+  if (keyguardRelease.downloadApproved) {
+    assert.ok(fs.existsSync(publicFile), 'approved release ZIP must exist in public downloads');
+    assert.ok(fs.existsSync(builtFile), 'approved release ZIP must be copied to the production build');
+    for (const file of [publicFile, builtFile]) {
+      const bytes = fs.readFileSync(file);
+      assert.equal(bytes.length, keyguardRelease.fileSizeBytes, `${file} size does not match release metadata`);
+      assert.equal(createHash('sha256').update(bytes).digest('hex').toUpperCase(), keyguardRelease.sha256, `${file} SHA-256 does not match release metadata`);
+    }
+    assert.match(productHtml, new RegExp(`href="${keyguardRelease.downloadPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*download`));
+  } else {
+    assert.equal(fs.existsSync(publicFile), false, 'unreviewed candidate ZIP must not be placed in public assets');
+    assert.equal(fs.existsSync(builtFile), false, 'unreviewed candidate ZIP must not enter the production build');
+    assert.match(productHtml, /候选包待发行检查/);
+    assert.doesNotMatch(productHtml, new RegExp(`href="${keyguardRelease.downloadPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`));
+  }
 });

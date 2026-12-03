@@ -446,10 +446,11 @@ body.projects-active { height:100vh; height:100dvh; min-height:0; overflow:hidde
 @media (max-width:767px) {
   #main-content.home-active { padding-top:0; }
   #section-home > #version-history-trigger { top:12px; right:16px; }
+  .mobile-header-brand-mark { display:grid; width:2.15rem; height:2.15rem; flex:none; place-items:center; border-radius:.72rem; background:#14284a; color:#fff; box-shadow:0 4px 11px rgba(20,40,74,.16); }
   .home-hero { aspect-ratio:auto; min-height:clamp(460px,64svh,560px); align-items:flex-start; }
-  .home-hero-image { object-fit:cover; object-position:58% center; background:#dce3ec; }
-  .home-hero-shade { background:linear-gradient(90deg,rgba(247,248,250,.62),rgba(247,248,250,.34) 62%,rgba(247,248,250,.08)),linear-gradient(180deg,rgba(247,248,250,.16),transparent 72%); }
-  .home-horizon-glow { top:54%; left:72%; width:130vw; height:80vw; }
+  .home-hero-image { object-fit:cover; object-position:58% center; background:#dce3ec; filter:saturate(.66) brightness(1.08); }
+  .home-hero-shade { background:linear-gradient(90deg,rgba(247,248,250,.82),rgba(247,248,250,.66) 62%,rgba(247,248,250,.42)),linear-gradient(180deg,rgba(247,248,250,.16),rgba(247,248,250,.04) 58%,rgba(247,248,250,.3)); }
+  .home-horizon-glow { top:54%; left:72%; width:130vw; height:80vw; opacity:.34; animation:none; }
   .home-hero-content { width:100%; padding:4.5rem 1.25rem 2rem; }
   .home-hero h1 { margin-top:.9rem; font-size:clamp(2rem,8vw,2.45rem); letter-spacing:-.045em; line-height:1.2; }
   .home-intro-name { max-width:100%; margin-top:1rem; font-size:.92rem; }

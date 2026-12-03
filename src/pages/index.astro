@@ -71,10 +71,12 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
 
     <!-- Mobile Top Header Bar -->
     <header class="md:hidden sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-lab-border px-5 py-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-            <svg class="w-6 h-6 text-lab-navy" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
-            </svg>
+        <div class="mobile-header-brand flex items-center gap-2.5">
+            <span class="mobile-header-brand-mark" aria-hidden="true">
+                <svg class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+                </svg>
+            </span>
             <div class="flex flex-col">
                 <span class="font-bold text-sm tracking-wider text-lab-text">北辰实验室</span>
                 <span class="text-[9px] font-semibold tracking-widest text-lab-subtle uppercase">NORTHSTAR LAB</span>

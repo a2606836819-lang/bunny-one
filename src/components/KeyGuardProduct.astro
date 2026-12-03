@@ -6,11 +6,49 @@ import { keyguardRelease } from '../lib/keyguard-release.mjs';
 const releaseSize = new Intl.NumberFormat('zh-CN').format(keyguardRelease.fileSizeBytes);
 const releaseSizeMiB = (keyguardRelease.fileSizeBytes / (1024 * 1024)).toFixed(2);
 ---
-<div class="bg-[#F7F8FA] text-[#172033] selection:bg-[#2563EB]/15 selection:text-[#1A2B4C]" id="kg-product"><header class="sticky top-0 z-40 w-full bg-white/85 backdrop-blur-md border-b border-[#E2E8F0]"><nav class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-<a class="flex items-center gap-3 group focus:outline-none" href="#"><img alt="KeyGuard 应用图标" class="w-9 h-9 rounded-xl object-contain shadow-subtle transition-transform duration-200 group-hover:scale-[1.03]" height="36" src="/images/keyguard-official-icon.jpg" width="36"><div class="flex flex-col"><div class="flex items-center gap-2"><span class="font-semibold text-[17px] tracking-tight text-[#172033]">KeyGuard</span><span class="hidden sm:inline-block text-[11px] font-mono px-1.5 py-0.5 rounded bg-[#F7F8FA] text-[#64748B] border border-[#E2E8F0]">Windows</span></div><span class="text-[11px] tracking-wider text-[#64748B] font-medium">北辰实验室 NORTHSTAR LAB</span></div></a>
-<div class="hidden md:flex items-center gap-8"><a class="text-sm font-medium text-[#64748B] hover:text-[#172033] transition" href="#intro">产品介绍</a><a class="text-sm font-medium text-[#64748B] hover:text-[#172033] transition" href="#features">功能特点</a><a class="text-sm font-medium text-[#64748B] hover:text-[#172033] transition" href="#tutorial">使用教程</a><a class="text-sm font-medium text-[#64748B] hover:text-[#172033] transition" href="#faq">常见问题</a><a class="text-sm font-semibold text-[#1A2B4C] hover:text-[#2563EB] transition" href="/">返回北辰实验室</a><a class="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-medium shadow-subtle transition active:scale-[0.99]" href="#contact" data-keyguard-purchase>在线购买 · ¥6.8</a></div>
-<div class="flex md:hidden items-center gap-2"><button aria-label="打开导航菜单" aria-controls="kg-product-mobile-menu" aria-expanded="false" type="button" class="p-2 rounded-lg text-[#172033] hover:bg-[#F7F8FA] border border-transparent hover:border-[#E2E8F0] transition" id="kg-product-mobile-menu-btn" onclick="toggleKgProductMobileMenu()"><svg class="w-5 h-5" fill="none" id="kg-product-menu-icon-open" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg class="w-5 h-5 hidden" fill="none" id="kg-product-menu-icon-close" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div></nav>
-<div class="hidden md:hidden bg-white border-b border-[#E2E8F0] px-4 pt-2 pb-4 space-y-1" id="kg-product-mobile-menu"><a class="block px-3 py-2.5 rounded-lg text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#intro">产品介绍</a><a class="block px-3 py-2.5 rounded-lg text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#features">功能特点</a><a class="block px-3 py-2.5 rounded-lg text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#tutorial">使用教程</a><a class="block px-3 py-2.5 rounded-lg text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#faq">常见问题</a><a class="block px-3 py-2.5 rounded-lg text-sm font-semibold text-[#1A2B4C] hover:bg-[#F7F8FA]" href="/">返回北辰实验室</a><div class="pt-2 border-t border-[#E2E8F0] flex flex-col gap-2"><a class="w-full py-2.5 rounded-lg bg-[#2563EB] text-white text-sm font-medium" href="#contact" data-keyguard-purchase>在线购买 · ¥6.8</a></div></div></header><main><section class="pt-12 pb-20 sm:pt-16 sm:pb-24 px-4 sm:px-6 lg:px-8" id="intro"><div class="max-w-6xl mx-auto"><div class="max-w-3xl mx-auto text-center"><div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] shadow-subtle mb-6"><span class="w-2 h-2 rounded-full bg-[#2563EB]"></span><span class="text-xs font-medium text-[#64748B]">专为 Windows 10 / 11 打造的轻量级键盘输入保护工具</span></div><h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#172033] leading-[1.18]">
+<div class="bg-[#F7F8FA] text-[#172033] selection:bg-[#2563EB]/15 selection:text-[#1A2B4C]" id="kg-product"><header id="top" class="sticky top-0 z-40 w-full border-b border-[#E5E5EA] bg-white/90 backdrop-blur-md">
+<nav class="mx-auto flex min-h-16 w-full max-w-6xl items-center justify-between gap-2 px-4 sm:px-6 lg:px-8 max-md:gap-1 max-md:px-4">
+  <div class="flex min-w-0 items-center gap-0.5 sm:gap-1">
+    <a href="/" aria-label="返回北辰实验室主页" class="group inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#E5E5EA] bg-[#F5F5F7] px-3 text-[13px] font-medium text-[#1D1D1F] transition-colors duration-200 hover:border-[#D2D2D7] hover:bg-[#EBEBF0] max-md:gap-1 max-md:px-2 max-md:text-[12px]">
+      <span class="relative grid h-3.5 w-3.5 shrink-0 place-items-center" aria-hidden="true">
+        <span class="h-1.5 w-1.5 rounded-full bg-[#1D1D1F] transition duration-200 group-hover:scale-50 group-hover:opacity-0 group-focus-visible:scale-50 group-focus-visible:opacity-0"></span>
+        <svg class="absolute h-[13px] w-[13px] -translate-x-1 opacity-0 transition duration-200 ease-out group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M13 8H3m0 0 4-4m-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="whitespace-nowrap">北辰实验室</span>
+    </a>
+    <span class="mx-2.5 h-[18px] w-px shrink-0 rotate-[16deg] bg-[#D2D2D7] max-md:mx-1" aria-hidden="true"></span>
+    <a href="#top" class="group flex min-w-0 items-center gap-2 max-md:gap-1.5" aria-label="KeyGuard 产品页顶部">
+      <img alt="" class="h-7 w-7 shrink-0 rounded-lg object-contain shadow-subtle transition-transform duration-200 group-hover:scale-[1.03] max-md:h-[22px] max-md:w-[22px]" height="28" src="/images/keyguard-official-icon.jpg" width="28">
+      <span class="whitespace-nowrap text-[15px] font-semibold tracking-tight text-[#1D1D1F] max-md:text-[13px]">KeyGuard</span>
+      <span class="hidden rounded-md border border-[#E5E5EA] bg-[#F5F5F7] px-1.5 py-0.5 text-[11px] font-medium text-[#6E6E73] md:inline-block">Windows</span>
+    </a>
+  </div>
+  <div class="flex shrink-0 items-center gap-1 sm:gap-2">
+    <div class="hidden items-center gap-6 md:flex">
+      <a class="text-[13.5px] text-[#6E6E73] transition-colors hover:text-[#1D1D1F]" href="#intro">产品介绍</a>
+      <a class="text-[13.5px] text-[#6E6E73] transition-colors hover:text-[#1D1D1F]" href="#features">功能特点</a>
+      <a class="text-[13.5px] text-[#6E6E73] transition-colors hover:text-[#1D1D1F]" href="#tutorial">使用教程</a>
+      <a class="text-[13.5px] text-[#6E6E73] transition-colors hover:text-[#1D1D1F]" href="#faq">常见问题</a>
+    </div>
+    <a class="inline-flex min-h-9 items-center justify-center whitespace-nowrap rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white shadow-subtle transition hover:bg-[#1D4ED8] active:scale-[0.99] max-md:min-h-8 max-md:px-2 max-md:text-[10px] max-[380px]:px-1.5 max-[380px]:text-[9px] md:px-4" href="#contact" data-keyguard-purchase>微信联系购买 · ¥6.8</a>
+    <button aria-label="打开导航菜单" aria-controls="kg-product-mobile-menu" aria-expanded="false" type="button" class="rounded-lg border border-transparent p-1 text-[#1D1D1F] transition hover:border-[#E5E5EA] hover:bg-[#F5F5F7] md:hidden max-[380px]:hidden" id="kg-product-mobile-menu-btn" onclick="toggleKgProductMobileMenu()">
+      <svg class="h-5 w-5" fill="none" id="kg-product-menu-icon-open" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+      <svg class="hidden h-5 w-5" fill="none" id="kg-product-menu-icon-close" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    </button>
+  </div>
+</nav>
+<div class="hidden border-b border-[#E2E8F0] bg-white px-4 pb-4 pt-2 md:hidden" id="kg-product-mobile-menu">
+  <div class="space-y-1">
+    <a class="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#intro">产品介绍</a>
+    <a class="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#features">功能特点</a>
+    <a class="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#tutorial">使用教程</a>
+    <a class="block rounded-lg px-3 py-2.5 text-sm font-medium text-[#172033] hover:bg-[#F7F8FA]" href="#faq">常见问题</a>
+  </div>
+  <div class="mt-3 border-t border-[#E2E8F0] pt-3">
+    <a class="flex min-h-11 w-full items-center justify-center rounded-lg bg-[#2563EB] px-4 text-sm font-medium text-white transition hover:bg-[#1D4ED8]" href="#contact" data-keyguard-purchase>微信联系购买 · ¥6.8</a>
+  </div>
+</div>
+</header><main><section class="pt-12 pb-20 sm:pt-16 sm:pb-24 px-4 sm:px-6 lg:px-8" id="intro"><div class="max-w-6xl mx-auto"><div class="max-w-3xl mx-auto text-center"><div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] shadow-subtle mb-6"><span class="w-2 h-2 rounded-full bg-[#2563EB]"></span><span class="text-xs font-medium text-[#64748B]">专为 Windows 10 / 11 打造的轻量级键盘输入保护工具</span></div><h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-[#172033] leading-[1.18]">
             让每一次键盘输入，都准确可靠。
           </h1><p class="mt-5 text-base sm:text-lg text-[#64748B] leading-relaxed max-w-2xl mx-auto">
             KeyGuard，一款轻量级 Windows 键盘输入保护工具。过滤异常高频重复输入，让键盘操作更加稳定。

@@ -139,7 +139,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
         </div>
     </div>
 
-    <dialog id="wechat-contact-modal" class="contact-dialog w-[min(92vw,400px)] max-w-[calc(100vw-2rem)] overflow-visible rounded-[28px] border border-white/80 bg-white/95 p-0 text-lab-text shadow-[0_24px_80px_rgba(15,23,42,.22)] backdrop-blur-2xl" aria-labelledby="wechat-contact-title">
+    <dialog id="wechat-contact-modal" class="contact-dialog fixed inset-0 m-auto w-[min(400px,calc(100vw-2rem))] max-w-none max-h-[calc(100dvh-2rem)] overflow-auto rounded-[28px] border border-white/80 bg-white/95 p-0 text-lab-text shadow-[0_24px_80px_rgba(15,23,42,.22)] backdrop-blur-2xl" aria-labelledby="wechat-contact-title">
         <div class="relative p-6 text-center sm:p-8">
             <button type="button" data-contact-close onclick="closeWeChatContact()" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/80 bg-white/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-100" aria-label="关闭联系窗口">
                 <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
@@ -147,8 +147,8 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
             <p class="text-[10px] font-semibold uppercase tracking-[.2em] text-slate-400">NORTHSTAR LAB · CONTACT</p>
             <h2 id="wechat-contact-title" class="mt-2 text-xl font-semibold tracking-tight text-slate-900">联系我</h2>
             <p class="mt-1 text-sm text-slate-500">扫码添加微信，欢迎交流与反馈</p>
-            <div class="mx-auto mt-6 w-fit rounded-[22px] border border-slate-100 bg-white p-2.5 shadow-[0_8px_28px_rgba(15,23,42,.08)]">
-                <img src="/images/wechat-bunny1442.png" alt="添加微信二维码" width="224" height="224" class="block h-52 w-52 rounded-2xl object-contain sm:h-56 sm:w-56" />
+            <div class="mx-auto mt-6 grid aspect-square w-[min(58vw,224px)] place-items-center rounded-[22px] border border-slate-100 bg-white p-2.5 shadow-[0_8px_28px_rgba(15,23,42,.08)]">
+                <img src="/images/wechat-bunny1442.png" alt="添加微信二维码" width="224" height="224" class="mx-auto block h-full w-full rounded-2xl object-contain object-center" />
             </div>
             <div class="mt-5 rounded-2xl bg-slate-50/90 px-4 py-3">
                 <p class="text-[11px] font-medium tracking-wide text-slate-400">微信号</p>

@@ -222,21 +222,23 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   scan(dist);
 });
 
-test('KeyGuard prepared v1.0.0 download metadata is accurate and remains unpublished pending license confirmation', () => {
+test('KeyGuard internal test download metadata and archive integrity are accurate', () => {
   assert.equal(keyguardRelease.version, 'v1.0.0');
-  assert.equal(keyguardRelease.fileSizeBytes, 16_823_601);
-  assert.equal(keyguardRelease.sha256, '5BEBED72E78FCF6CFEE669053CE850D0461647550A85B517F0C4DFF78B2C335A');
+  assert.equal(keyguardRelease.fileSizeBytes, 16_786_635);
+  assert.equal(keyguardRelease.sha256, '9E7E57E488C23F5A4F8283907A65EF6E504722E9123C130C0A6A7DDA73CEADE2');
   assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.0_windows_x64\.zip$/);
 
   const publicFile = path.join(root, 'public', keyguardRelease.downloadPath.slice(1));
   const builtFile = path.join(dist, keyguardRelease.downloadPath.slice(1));
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
 
-  assert.match(productHtml, /v1\.0\.0 发行准备包/);
-  assert.match(productHtml, /待负责人确认 Microsoft Visual Studio 再分发许可/);
+  assert.match(productHtml, /v1\.0\.0 内部测试候选包/);
+  assert.match(productHtml, /仅供测试下载验收，非正式发行/);
+  assert.match(productHtml, /Microsoft 官方最新版 Visual C\+\+ Redistributable（x64，v14）/);
+  assert.match(productHtml, /下载内部测试候选版/);
   assert.match(productHtml, /Windows 10 \/ 11，64 位/);
   assert.match(productHtml, /首次运行提供 3 天免费试用/);
-  assert.match(productHtml, /16,823,601 字节（16\.04 MiB）/);
+  assert.match(productHtml, /16,786,635 字节（16\.01 MiB）/);
   assert.match(productHtml, new RegExp(keyguardRelease.sha256));
 
   if (process.env.KEYGUARD_RELEASE_ARCHIVE) {

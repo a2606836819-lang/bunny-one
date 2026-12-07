@@ -47,15 +47,16 @@ function validateCreate(body) {
     || !isHttpsUrl(body.qrCode) || !isHttpsUrl(body.payUrl) || body.signatureVerified !== true
     || !['PENDING', 'PAID', 'DELIVERED'].includes(body.status)
     || !['ACCEPTANCE', 'LIVE'].includes(body.mode)
-    || body.amountFen !== (body.mode === 'ACCEPTANCE' ? 1 : 680)) fail();
+    || body.amountFen !== (body.mode === 'ACCEPTANCE' ? 1 : 680)
+    || (body.qrCodeExpiresAtUtc != null && !isCanonicalUtcTimestamp(body.qrCodeExpiresAtUtc))) fail();
   return { orderId: credentials.orderId, token: credentials.token, qrCode: body.qrCode, payUrl: body.payUrl,
-    status: body.status, mode: body.mode, amountFen: body.amountFen, signatureVerified: true };
+    qrCodeExpiresAtUtc: body.qrCodeExpiresAtUtc || '', status: body.status, mode: body.mode, amountFen: body.amountFen, signatureVerified: true };
 }
 
 function validateStatus(body, expectedOrderId, expectedMode) {
   if (!body || typeof body !== 'object' || body.orderId !== expectedOrderId || !ORDER_ID.test(body.orderId)
     || !['ACCEPTANCE', 'LIVE'].includes(body.mode) || body.mode !== expectedMode
-    || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(body.status)) {
+    || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(body.status)) {
     throw new ProductionPaymentError('INVALID_ORDER_RESPONSE');
   }
   const licenseCode = body.licenseCode == null ? '' : body.licenseCode;
@@ -136,10 +137,11 @@ export function saveProductionOrderSession(storage, session) {
   if (!storage || !ORDER_ID.test(session?.orderId || '') || !TOKEN.test(session?.token || '')
     || !IDEMPOTENCY_KEY.test(session?.idempotencyKey || '') || !['ACCEPTANCE', 'LIVE'].includes(session?.mode)
     || session.amountFen !== (session.mode === 'ACCEPTANCE' ? 1 : 680) || !isHttpsUrl(session.qrCode) || !isHttpsUrl(session.payUrl)
-    || !Number.isFinite(session.createdAt) || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(session.status)) return false;
+    || !Number.isFinite(session.createdAt) || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(session.status)
+    || (session.qrCodeExpiresAtUtc && !isCanonicalUtcTimestamp(session.qrCodeExpiresAtUtc))) return false;
   try { storage.setItem(PRODUCTION_ORDER_SESSION_KEY, JSON.stringify({ schema: 1, orderId: session.orderId,
     token: session.token, idempotencyKey: session.idempotencyKey, mode: session.mode, amountFen: session.amountFen,
-    qrCode: session.qrCode, payUrl: session.payUrl, status: session.status, deliveryStatus: session.deliveryStatus || '', createdAt: session.createdAt })); return true; }
+    qrCode: session.qrCode, payUrl: session.payUrl, qrCodeExpiresAtUtc: session.qrCodeExpiresAtUtc || '', status: session.status, deliveryStatus: session.deliveryStatus || '', createdAt: session.createdAt })); return true; }
   catch { return false; }
 }
 export function restoreProductionOrderSession(storage) {
@@ -147,9 +149,10 @@ export function restoreProductionOrderSession(storage) {
     if (value?.schema !== 1 || !ORDER_ID.test(value.orderId || '') || !TOKEN.test(value.token || '')
       || !IDEMPOTENCY_KEY.test(value.idempotencyKey || '') || !['ACCEPTANCE', 'LIVE'].includes(value.mode)
       || value.amountFen !== (value.mode === 'ACCEPTANCE' ? 1 : 680) || !isHttpsUrl(value.qrCode) || !isHttpsUrl(value.payUrl)
-      || !Number.isFinite(value.createdAt) || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(value.status)) return null;
+      || !Number.isFinite(value.createdAt) || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(value.status)
+      || (value.qrCodeExpiresAtUtc && !isCanonicalUtcTimestamp(value.qrCodeExpiresAtUtc))) return null;
     return { orderId: value.orderId, token: value.token, idempotencyKey: value.idempotencyKey,
-      mode: value.mode, amountFen: value.amountFen, qrCode: value.qrCode, payUrl: value.payUrl, status: value.status, deliveryStatus: value.deliveryStatus || '', createdAt: value.createdAt };
+      mode: value.mode, amountFen: value.amountFen, qrCode: value.qrCode, payUrl: value.payUrl, qrCodeExpiresAtUtc: value.qrCodeExpiresAtUtc || '', status: value.status, deliveryStatus: value.deliveryStatus || '', createdAt: value.createdAt };
   } catch { return null; }
 }
 export function clearProductionOrderSession(storage) { try { storage?.removeItem(PRODUCTION_ORDER_SESSION_KEY); } catch {} }

@@ -657,11 +657,13 @@ const productionOrder = (overrides = {}) => ({
 });
 
 test('production adapter sends only the opaque idempotency key and accepts server-selected LIVE amount', async () => {
-  const fetchFn = fakeFetch(async (_url, options) => jsonResponse(productionOrder()));
+  const expiry = '2026-12-07T12:05:00.000Z';
+  const fetchFn = fakeFetch(async (_url, options) => jsonResponse(productionOrder({ qrCodeExpiresAtUtc: expiry })));
   const adapter = createProductionPaymentAdapter({ fetchFn });
   const result = await adapter.createOrder({ idempotencyKey: 'c'.repeat(64) });
   assert.equal(result.mode, 'LIVE');
   assert.equal(result.amountFen, 680);
+  assert.equal(result.qrCodeExpiresAtUtc, expiry);
   assert.equal(fetchFn.calls[0].url, `${PRODUCTION_API_BASE}/api/web/create-order`);
   assert.deepEqual(JSON.parse(fetchFn.calls[0].options.body), { idempotencyKey: 'c'.repeat(64) });
   assert.equal(fetchFn.calls[0].options.credentials, 'omit');
@@ -700,16 +702,24 @@ test('production order retrieval requires matching order, mode and a valid deadl
   }
 });
 
+test('production order retrieval preserves trusted terminal closure for safe retry', async () => {
+  const orderId = `KGPROD${'a'.repeat(24)}`;
+  const adapter = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse({ orderId, status: 'CLOSED', mode: 'ACCEPTANCE' })) });
+  assert.equal((await adapter.getOrderStatus({ orderId, token: 'b'.repeat(64), mode: 'ACCEPTANCE' })).status, 'CLOSED');
+});
+
 test('production checkout session restores only private order credentials and never stores delivered license code', () => {
   const storage = memoryStorage();
   const attempt = { idempotencyKey: '9'.repeat(64) };
   assert.equal(saveProductionOrderAttempt(storage, attempt), true);
   assert.deepEqual(restoreProductionOrderAttempt(storage), attempt);
   const session = { ...productionOrder(), idempotencyKey: attempt.idempotencyKey, createdAt: 1_800_000_000_000 };
+  session.qrCodeExpiresAtUtc = '2027-01-01T00:05:00.000Z';
   assert.equal(saveProductionOrderSession(storage, session), true);
   const restored = restoreProductionOrderSession(storage);
   assert.equal(restored.token, session.token);
   assert.equal(restored.status, 'PENDING');
+  assert.equal(restored.qrCodeExpiresAtUtc, session.qrCodeExpiresAtUtc);
   assert.equal(JSON.stringify(restored).includes('licenseCode'), false);
   assert.equal(storage.raw(PRODUCTION_ORDER_SESSION_KEY).includes('licenseCode'), false);
   clearProductionOrderAttempt(storage);

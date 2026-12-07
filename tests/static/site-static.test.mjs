@@ -199,6 +199,12 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   assert.match(modalSource, /\+ 5 \* 60 \* 1000/, 'order deadline persists from creation and is not reset on reload');
   assert.match(modalSource, /productionOrderTimedOut\(productionOrder\)/);
   assert.match(modalSource, /const verifyBeforeRebuy = async/);
+  assert.match(modalSource, /id="kg-payment-production-skip-old"/, 'explicit opt-in to skip an unresolved old order should exist');
+  assert.match(modalSource, /const skipUnconfirmedOrder = async/);
+  assert.match(modalSource, /productionOrderDeadline\(productionOrder\) \+ 5 \* 60 \* 1000/, 'skip option must wait until ten minutes after order creation');
+  assert.match(modalSource, /productionSkipDeadlineTimer = window\.setTimeout/, 'skip option must become visible without another user action');
+  assert.match(modalSource, /saveProductionOrderHistorySession\(storage, oldOrder\)/, 'skipping must preserve original order credentials');
+  assert.match(modalSource, /旧订单仍保留查询凭证；若之后确认付款，系统仍会交付原订单授权。/);
   assert.match(modalSource, /productionQuery\.textContent = '查询原订单'/);
   assert.match(modalSource, /restoreProductionOrderHistory\(storage\)/);
   const productionAdapterSource = read('src/lib/keyguard-payment/production-payment-adapter.mjs');

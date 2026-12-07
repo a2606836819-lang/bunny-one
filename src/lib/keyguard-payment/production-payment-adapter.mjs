@@ -84,6 +84,22 @@ export function createProductionPaymentAdapter({ fetchFn = globalThis.fetch, api
     finally { clearTimeout(timeout); }
   };
   return Object.freeze({
+    async getHealth() {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const response = await fetchFn(`${base.origin}/api/health`, { method: 'GET', cache: 'no-store',
+          credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal });
+        const body = await readJson(response);
+        if (!response.ok || body?.environment !== 'production'
+          || !['CLOSED', 'ACCEPTANCE', 'LIVE'].includes(body?.salesMode)
+          || typeof body?.checkoutOpen !== 'boolean') throw new ProductionPaymentError('HEALTH_UNAVAILABLE');
+        return { salesMode: body.salesMode, checkoutOpen: body.checkoutOpen };
+      } catch (cause) {
+        if (cause instanceof ProductionPaymentError) throw cause;
+        throw new ProductionPaymentError('HEALTH_UNAVAILABLE', { cause });
+      } finally { clearTimeout(timeout); }
+    },
     async createOrder({ idempotencyKey } = {}) {
       if (typeof idempotencyKey !== 'string' || !IDEMPOTENCY_KEY.test(idempotencyKey)) throw new ProductionPaymentError('INVALID_IDEMPOTENCY_KEY');
       const { response, body } = await request('/api/web/create-order', { idempotencyKey }, 'CREATE_UNCERTAIN');

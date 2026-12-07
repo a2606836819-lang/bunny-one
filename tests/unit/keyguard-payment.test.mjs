@@ -78,6 +78,23 @@ test('production adapter stays offline and reports payment unavailable', async (
   assert.deepEqual(await adapter.deliverLicense('opaque-context'), { status: 'unavailable', reason: 'payment-interface-not-configured' });
 });
 
+test('production adapter reads only a valid server checkout mode for page price display', async () => {
+  const fetchFn = fakeFetch(async () => jsonResponse({ environment: 'production', salesMode: 'ACCEPTANCE', checkoutOpen: true }));
+  const adapter = createProductionPaymentAdapter({ fetchFn });
+  assert.deepEqual(await adapter.getHealth(), { salesMode: 'ACCEPTANCE', checkoutOpen: true });
+  assert.equal(fetchFn.calls[0].url, `${PRODUCTION_API_BASE}/api/health`);
+  assert.equal(fetchFn.calls[0].options.method, 'GET');
+  assert.equal(fetchFn.calls[0].options.credentials, 'omit');
+  for (const invalid of [
+    { environment: 'test', salesMode: 'ACCEPTANCE', checkoutOpen: true },
+    { environment: 'production', salesMode: 'UNKNOWN', checkoutOpen: true },
+    { environment: 'production', salesMode: 'ACCEPTANCE', checkoutOpen: 'true' },
+  ]) {
+    const api = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse(invalid)) });
+    await assert.rejects(api.getHealth(), error => error instanceof ProductionPaymentError && error.code === 'HEALTH_UNAVAILABLE');
+  }
+});
+
 test('adapter forwards opaque context to injected transport without imposing API fields', async () => {
   const calls = [];
   const adapter = createPaymentApiAdapter({

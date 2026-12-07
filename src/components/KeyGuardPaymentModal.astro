@@ -25,7 +25,6 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         <p id="kg-payment-production-detail" class="mt-1 text-sm leading-6 text-slate-600">确认订单后，页面将显示付款方式和应付金额。</p>
         <button id="kg-payment-production-create" class="mt-4 min-h-11 w-full rounded-xl bg-[#1A2B4C] px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">立即购买 · ¥0.01</button>
         <button id="kg-payment-production-query" class="mt-2 hidden min-h-11 w-full rounded-xl border border-blue-200 bg-white px-4 text-sm font-semibold text-blue-900 hover:bg-blue-50" type="button">查询订单状态</button>
-        <button id="kg-payment-production-skip-old" class="mt-2 hidden min-h-11 w-full rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-semibold text-amber-950 hover:bg-amber-100" type="button">我接受重复付款风险，仍要新建订单</button>
         <div id="kg-payment-production-qr-panel" class="mt-4 hidden rounded-2xl border border-slate-200 bg-white p-5 text-center">
           <img id="kg-payment-production-qr" class="mx-auto h-44 w-44 rounded-lg bg-white object-contain" alt="KeyGuard 微信支付二维码" width="176" height="176" referrerpolicy="no-referrer" />
           <p id="kg-payment-production-qr-fallback" class="hidden text-sm leading-6 text-slate-600" role="status"></p>
@@ -221,7 +220,6 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const productionDetail = document.getElementById('kg-payment-production-detail');
     const productionCreate = document.getElementById('kg-payment-production-create');
     const productionQuery = document.getElementById('kg-payment-production-query');
-    const productionSkipOld = document.getElementById('kg-payment-production-skip-old');
     const productionMode = document.getElementById('kg-payment-production-mode');
     const productionQrPanel = document.getElementById('kg-payment-production-qr-panel');
     const productionQr = document.getElementById('kg-payment-production-qr');
@@ -235,13 +233,11 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     let productionAttempt = restoreProductionOrderAttempt(storage);
     let productionOrder = restoreProductionOrderSession(storage);
     if (productionOrder) saveProductionOrderHistorySession(storage, productionOrder);
-    let productionRiskOrder = null;
     let productionCodeValue = '';
     let productionCreateInFlight = false;
     let productionQueryInFlight = false;
     let productionPollingPaused = false;
     let productionPollDeadline = null;
-    let productionSkipDeadlineTimer = null;
     let productionPoller = null;
     let displayedAmountFen = 1;
     let qrErrorForUrl = '';
@@ -306,17 +302,13 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       productionQuery.classList.toggle('hidden', !productionOrder && !history.length && !productionAttempt);
       productionQuery.disabled = productionCreateInFlight || productionQueryInFlight;
       productionQuery.textContent = '查询原订单';
-      const riskOrder = productionOrder?.status === 'PENDING' ? productionOrder : productionRiskOrder;
-      const canSkipOldOrder = Boolean(riskOrder?.status === 'PENDING' && Date.now() >= productionOrderDeadline(riskOrder) + 5 * 60 * 1000);
-      productionSkipOld.classList.toggle('hidden', !canSkipOldOrder);
-      productionSkipOld.disabled = productionCreateInFlight;
       const timeoutPending = productionOrderTimedOut(productionOrder);
       const blocksNewOrder = Boolean(productionOrder && (productionOrder.status === 'PAID' || productionOrder.status === 'DELIVERED'
         || (productionOrder.status === 'PENDING' && !timeoutPending)));
-      productionCreate.disabled = productionCreateInFlight || blocksNewOrder;
-      productionCreate.textContent = productionCreateInFlight ? '正在核实并处理…'
-        : productionAttempt && !productionOrder ? '恢复原订单' : timeoutPending || history.length ? '重新购买'
-          : blocksNewOrder ? (productionOrder.status === 'PAID' ? '已付款，正在交付' : '已完成授权')
+      productionCreate.disabled = productionCreateInFlight || blocksNewOrder || timeoutPending;
+      productionCreate.textContent = productionCreateInFlight ? '正在创建订单…'
+        : blocksNewOrder ? (productionOrder.status === 'PAID' ? '已付款，正在交付' : '已完成授权')
+          : productionAttempt && !productionOrder ? '继续确认下单'
             : `立即购买 · ¥${(displayedAmountFen / 100).toFixed(2)}`;
       if (productionCodeValue) productionCode.textContent = productionCodeValue;
     };
@@ -327,18 +319,38 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       productionPollDeadline = null;
     };
 
+    const expirePendingProductionOrder = () => {
+      if (!productionOrderTimedOut(productionOrder)) return false;
+      const expired = productionOrder;
+      if (!saveProductionOrderHistorySession(storage, expired)) {
+        renderProduction('订单暂未确认', '二维码已过期，但订单凭证暂时无法保存。请稍后重试；若已付款，请联系微信客服找回授权。');
+        return false;
+      }
+      stopProductionPolling();
+      clearProductionOrderSession(storage);
+      clearProductionOrderAttempt(storage);
+      productionOrder = null;
+      productionAttempt = null;
+      productionCodeValue = '';
+      renderProduction('请确认购买', '上一笔订单 5 分钟内未确认，二维码已失效。若已付款，请通过“查询原订单”找回授权；请勿重复付款。');
+      return true;
+    };
+
     const applyProductionStatus = (result, session = productionOrder) => {
       if (!session) return;
       const isActive = productionOrder?.orderId === session.orderId;
       const updated = { ...session, status: result.status, deliveryStatus: result.deliveryStatus };
-      if (result.status === 'PENDING') productionRiskOrder = updated;
-      else if (productionRiskOrder?.orderId === session.orderId) productionRiskOrder = null;
       if (isActive) {
         productionOrder = updated;
         saveProductionOrderSession(storage, updated);
       } else {
         saveProductionOrderHistorySession(storage, updated);
+        if (result.status === 'PAID' && !productionOrder) {
+          productionOrder = updated;
+          saveProductionOrderSession(storage, updated);
+        }
       }
+      if (!isActive && result.status === 'PENDING') return;
       if (result.status === 'DELIVERED' && result.licenseCode) {
         if (!isActive && !productionOrder) {
           productionOrder = updated;
@@ -378,68 +390,21 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const queryOriginalOrder = async () => {
       if (productionQueryInFlight) return;
       const history = restoreProductionOrderHistory(storage);
-      const previous = [...history].reverse().find(order => order.orderId !== productionOrder?.orderId);
-      const session = previous || productionOrder || history.at(-1);
+      const session = productionOrder || history.at(-1);
       if (!session) {
         renderProduction('没有可查询的原订单', '如果刚才的下单过程未完成，请重新购买；若已付款，请联系微信客服。');
         return;
       }
       productionQueryInFlight = true;
       renderProduction('正在查询原订单…', '正在核实付款和授权交付状态，请稍候。');
-      try { await queryProductionOrder(session); }
+      try {
+        const result = await queryProductionOrder(session);
+        if (result?.status === 'PENDING' && productionOrder?.orderId !== session.orderId) {
+          renderProduction('原订单状态尚未确认', '此订单仍在等待确认。已付款请稍后再次查询；新订单创建与历史订单查询相互独立。');
+        }
+      }
       catch (error) { handleProductionQueryError(error); }
       finally { productionQueryInFlight = false; renderProduction(productionStatus.textContent, productionDetail.textContent); }
-    };
-
-    const verifyBeforeRebuy = async () => {
-      if (productionCreateInFlight || !isModalOpen || checkoutMode !== 'normal') return;
-      productionCreateInFlight = true;
-      renderProduction('正在核实原订单…', '只有确认未付款且已失效后才会创建新订单。');
-      try {
-        const sessions = restoreProductionOrderHistory(storage);
-        if (productionOrder && !sessions.some(item => item.orderId === productionOrder.orderId)) sessions.push(productionOrder);
-        for (const session of [...sessions].reverse()) {
-          const result = await productionApi.getOrderStatus({ orderId: session.orderId, token: session.token, mode: session.mode });
-          applyProductionStatus(result, session);
-          if (result.status === 'DELIVERED' && result.licenseCode) return;
-          if (!['EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(result.status)) {
-            renderProduction('原订单状态尚未确认', '系统暂无法确认是否付款。可查询原订单或关闭窗口；若选择继续新建，旧单之后若确认付款仍会交付，可能导致两笔付款。');
-            return;
-          }
-        }
-        if (productionOrder) {
-          const state = productionOrder.status;
-          if (['PENDING', 'PAID', 'DELIVERED'].includes(state)) {
-            renderProduction('原订单状态尚未确认', '系统暂无法确认是否付款。可查询原订单或关闭窗口；若选择继续新建，旧单之后若确认付款仍会交付，可能导致两笔付款。');
-            return;
-          }
-        }
-        productionCreateInFlight = false;
-        await createProductionOrder();
-      } catch (error) {
-        handleProductionQueryError(error);
-        renderProduction('原订单状态未知', '为避免重复付款，暂不创建新订单。请稍后点击“查询原订单”，也可以关闭此窗口。');
-      } finally {
-        productionCreateInFlight = false;
-        renderProduction(productionStatus.textContent, productionDetail.textContent);
-      }
-    };
-
-    const skipUnconfirmedOrder = async () => {
-      if (productionCreateInFlight) return;
-      const oldOrder = productionOrder?.status === 'PENDING' ? productionOrder : productionRiskOrder;
-      if (!oldOrder || oldOrder.status !== 'PENDING' || Date.now() < productionOrderDeadline(oldOrder) + 5 * 60 * 1000) return;
-      if (!saveProductionOrderHistorySession(storage, oldOrder)) {
-        renderProduction('暂时无法安全继续', '原订单查询凭证未能保存，请不要重新购买。请稍后重试或联系微信客服。');
-        return;
-      }
-      if (productionOrder?.orderId === oldOrder.orderId) {
-        clearProductionOrderSession(storage);
-        productionOrder = null;
-      }
-      productionRiskOrder = oldOrder;
-      renderProduction('正在创建新订单…', '旧订单仍保留查询凭证；若之后确认付款，系统仍会交付原订单授权。');
-      await createProductionOrder();
     };
 
     const handleProductionQueryError = error => {
@@ -457,24 +422,10 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
     const startProductionPolling = () => {
       if (!productionOrder || !isModalOpen || !['PENDING', 'PAID'].includes(productionOrder.status)) return;
-      if (productionSkipDeadlineTimer !== null) window.clearTimeout(productionSkipDeadlineTimer);
-      productionSkipDeadlineTimer = null;
-      if (productionOrder.status === 'PENDING') {
-        const skipAt = productionOrderDeadline(productionOrder) + 5 * 60 * 1000;
-        const skipDelay = skipAt - Date.now();
-        if (skipDelay > 0) {
-          productionSkipDeadlineTimer = window.setTimeout(() => {
-            productionSkipDeadlineTimer = null;
-            if (isModalOpen && productionOrder?.status === 'PENDING') {
-              renderProduction(productionStatus.textContent, '原订单仍未确认。你可以查询原订单，或明确接受重复付款风险后新建订单。');
-            }
-          }, skipDelay);
-        }
-      }
       const remaining = productionOrderDeadline(productionOrder) - Date.now();
       if (remaining <= 0) {
         stopProductionPolling(); productionPollingPaused = true;
-        renderProduction('付款状态待确认', '自动查询已停止，旧二维码已失效。可查询原订单，或尝试重新购买；状态未确认前请勿重复付款。');
+        if (!expirePendingProductionOrder()) renderProduction('付款状态待确认', '付款已确认，正在准备授权；如长时间未显示，请通过原订单查询找回授权。');
         return;
       }
       productionPollingPaused = false;
@@ -482,21 +433,20 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       if (productionPollDeadline !== null) window.clearTimeout(productionPollDeadline);
       productionPollDeadline = window.setTimeout(() => {
         stopProductionPolling(); productionPollingPaused = true;
-        renderProduction('付款状态待确认', '已停止自动查询，旧二维码已失效。可查询原订单或尝试重新购买；状态未确认前请勿重复付款。');
+        if (!expirePendingProductionOrder()) renderProduction('付款状态待确认', '付款已确认，正在准备授权；如长时间未显示，请通过原订单查询找回授权。');
       }, remaining);
     };
 
     const openProductionCheckout = () => {
       if (checkoutMode !== 'normal') return;
+      if (expirePendingProductionOrder()) return;
       if (productionOrder) {
         productionCodeValue = '';
         renderProduction('正在查询订单状态…', '正在确认此前的订单，请稍候。');
-        void queryProductionOrder().then(startProductionPolling).catch(handleProductionQueryError);
-      } else if (restoreProductionOrderHistory(storage).length) {
-        renderProduction('正在恢复原订单…', '正在核实此前订单状态，避免重复付款。');
-        void queryOriginalOrder();
+        startProductionPolling();
+        void productionPoller.pollNow();
       } else if (productionAttempt) {
-        renderProduction('订单状态确认中', '请勿重复付款。可继续查询此前的订单。');
+        renderProduction('下单结果待确认', '继续使用本次下单请求；历史订单不会影响新购买。');
       } else {
         renderProduction('请确认购买', '确认订单后，页面将显示付款方式和应付金额。');
       }
@@ -548,7 +498,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
     productionCreate?.addEventListener('click', () => {
       if (productionAttempt && !productionOrder) return void createProductionOrder();
-      if (productionOrderTimedOut(productionOrder) || restoreProductionOrderHistory(storage).length) return void verifyBeforeRebuy();
+      if (productionOrderTimedOut(productionOrder)) expirePendingProductionOrder();
       void createProductionOrder();
     });
     productionQr?.addEventListener('error', () => {
@@ -559,7 +509,6 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     productionQuery?.addEventListener('click', async () => {
       await queryOriginalOrder();
     });
-    productionSkipOld?.addEventListener('click', () => void skipUnconfirmedOrder());
     document.getElementById('kg-payment-production-copy')?.addEventListener('click', async () => {
       if (!productionCodeValue) return;
       try { await navigator.clipboard.writeText(productionCodeValue); productionCopyStatus.textContent = '已复制授权码'; }
@@ -1022,8 +971,6 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       document.body.style.overflow = previousBodyOverflow;
       stopAutoPolling();
       stopProductionPolling();
-      if (productionSkipDeadlineTimer !== null) window.clearTimeout(productionSkipDeadlineTimer);
-      productionSkipDeadlineTimer = null;
       testKeyInput.value = '';
       lastTrigger?.focus();
     };
@@ -1046,8 +993,6 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       isModalOpen = false;
       stopAutoPolling();
       stopProductionPolling();
-      if (productionSkipDeadlineTimer !== null) window.clearTimeout(productionSkipDeadlineTimer);
-      productionSkipDeadlineTimer = null;
       testKeyInput.value = '';
     });
 

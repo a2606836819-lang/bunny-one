@@ -1,6 +1,7 @@
 export const PRODUCTION_API_BASE = 'https://keyguard-pay-v1.a2606836819.workers.dev';
 export const PRODUCTION_ORDER_SESSION_KEY = 'keyguard.checkout.production.v1';
 export const PRODUCTION_ORDER_ATTEMPT_KEY = 'keyguard.checkout.production.attempt.v1';
+export const PRODUCTION_ORDER_HISTORY_KEY = 'keyguard.checkout.production.history.v1';
 const REQUEST_TIMEOUT_MS = 15000;
 const ORDER_ID = /^KGPROD[0-9a-f]{24}$/;
 const TOKEN = /^[0-9a-f]{64}$/;
@@ -133,15 +134,47 @@ export function restoreProductionOrderAttempt(storage) {
 }
 export function clearProductionOrderAttempt(storage) { try { storage?.removeItem(PRODUCTION_ORDER_ATTEMPT_KEY); } catch {} }
 
+const SESSION_STATUSES = ['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'];
+function validSession(session) {
+  return ORDER_ID.test(session?.orderId || '') && TOKEN.test(session?.token || '')
+    && IDEMPOTENCY_KEY.test(session?.idempotencyKey || '') && ['ACCEPTANCE', 'LIVE'].includes(session?.mode)
+    && session.amountFen === (session.mode === 'ACCEPTANCE' ? 1 : 680) && isHttpsUrl(session.qrCode) && isHttpsUrl(session.payUrl)
+    && Number.isFinite(session.createdAt) && SESSION_STATUSES.includes(session.status)
+    && (!session.qrCodeExpiresAtUtc || isCanonicalUtcTimestamp(session.qrCodeExpiresAtUtc));
+}
+function storedSession(session) {
+  return { orderId: session.orderId, token: session.token, idempotencyKey: session.idempotencyKey, mode: session.mode,
+    amountFen: session.amountFen, qrCode: session.qrCode, payUrl: session.payUrl, qrCodeExpiresAtUtc: session.qrCodeExpiresAtUtc || '',
+    status: session.status, deliveryStatus: session.deliveryStatus || '', createdAt: session.createdAt };
+}
+export function restoreProductionOrderHistory(storage) {
+  try {
+    const value = JSON.parse(storage?.getItem(PRODUCTION_ORDER_HISTORY_KEY) || 'null');
+    if (value?.schema !== 1 || !Array.isArray(value.orders)) return [];
+    return value.orders.filter(validSession).map(storedSession);
+  } catch { return []; }
+}
+export function saveProductionOrderHistorySession(storage, session) {
+  if (!storage || !validSession(session)) return false;
+  try {
+    const orders = restoreProductionOrderHistory(storage).filter(item => item.orderId !== session.orderId);
+    orders.push(storedSession(session));
+    storage.setItem(PRODUCTION_ORDER_HISTORY_KEY, JSON.stringify({ schema: 1, orders }));
+    return true;
+  } catch { return false; }
+}
+
 export function saveProductionOrderSession(storage, session) {
   if (!storage || !ORDER_ID.test(session?.orderId || '') || !TOKEN.test(session?.token || '')
     || !IDEMPOTENCY_KEY.test(session?.idempotencyKey || '') || !['ACCEPTANCE', 'LIVE'].includes(session?.mode)
     || session.amountFen !== (session.mode === 'ACCEPTANCE' ? 1 : 680) || !isHttpsUrl(session.qrCode) || !isHttpsUrl(session.payUrl)
     || !Number.isFinite(session.createdAt) || !['PENDING', 'PAID', 'DELIVERED', 'EXPIRED', 'CLOSED', 'CANCELLED', 'CANCELED', 'FAILED', 'REFUNDED'].includes(session.status)
     || (session.qrCodeExpiresAtUtc && !isCanonicalUtcTimestamp(session.qrCodeExpiresAtUtc))) return false;
-  try { storage.setItem(PRODUCTION_ORDER_SESSION_KEY, JSON.stringify({ schema: 1, orderId: session.orderId,
-    token: session.token, idempotencyKey: session.idempotencyKey, mode: session.mode, amountFen: session.amountFen,
-    qrCode: session.qrCode, payUrl: session.payUrl, qrCodeExpiresAtUtc: session.qrCodeExpiresAtUtc || '', status: session.status, deliveryStatus: session.deliveryStatus || '', createdAt: session.createdAt })); return true; }
+  try {
+    const savedHistory = saveProductionOrderHistorySession(storage, session);
+    storage.setItem(PRODUCTION_ORDER_SESSION_KEY, JSON.stringify({ schema: 1, ...storedSession(session) }));
+    return savedHistory;
+  }
   catch { return false; }
 }
 export function restoreProductionOrderSession(storage) {

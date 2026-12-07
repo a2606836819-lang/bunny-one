@@ -32,7 +32,7 @@ import {
   testErrorMessage,
 } from '../../src/lib/keyguard-payment/payment-config.mjs';
 import { WebTestApiError, createWebTestPaymentAdapter } from '../../src/lib/keyguard-payment/web-test-adapter.mjs';
-import { ProductionPaymentError, PRODUCTION_API_BASE, PRODUCTION_ORDER_ATTEMPT_KEY, PRODUCTION_ORDER_SESSION_KEY, createProductionPaymentAdapter, saveProductionOrderAttempt, restoreProductionOrderAttempt, clearProductionOrderAttempt, saveProductionOrderSession, restoreProductionOrderSession } from '../../src/lib/keyguard-payment/production-payment-adapter.mjs';
+import { ProductionPaymentError, PRODUCTION_API_BASE, PRODUCTION_ORDER_ATTEMPT_KEY, PRODUCTION_ORDER_SESSION_KEY, PRODUCTION_ORDER_HISTORY_KEY, createProductionPaymentAdapter, saveProductionOrderAttempt, restoreProductionOrderAttempt, clearProductionOrderAttempt, clearProductionOrderSession, saveProductionOrderSession, restoreProductionOrderSession, restoreProductionOrderHistory } from '../../src/lib/keyguard-payment/production-payment-adapter.mjs';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -722,6 +722,13 @@ test('production checkout session restores only private order credentials and ne
   assert.equal(restored.qrCodeExpiresAtUtc, session.qrCodeExpiresAtUtc);
   assert.equal(JSON.stringify(restored).includes('licenseCode'), false);
   assert.equal(storage.raw(PRODUCTION_ORDER_SESSION_KEY).includes('licenseCode'), false);
+  const history = restoreProductionOrderHistory(storage);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].token, session.token);
+  assert.equal(storage.raw(PRODUCTION_ORDER_HISTORY_KEY).includes('licenseCode'), false);
+  clearProductionOrderSession(storage);
+  assert.equal(restoreProductionOrderSession(storage), null);
+  assert.equal(restoreProductionOrderHistory(storage)[0].token, session.token, 'clearing the active modal session must retain original order credentials for callbacks and recovery');
   clearProductionOrderAttempt(storage);
   assert.equal(restoreProductionOrderAttempt(storage), null);
   assert.equal(storage.raw(PRODUCTION_ORDER_ATTEMPT_KEY), undefined);

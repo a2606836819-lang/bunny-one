@@ -196,6 +196,11 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   assert.match(modalSource, /productionQr\?\.addEventListener\('error'/);
   assert.match(modalSource, /clearProductionOrderSession\(storage\)/, 'only confirmed terminal order state frees checkout for a new purchase');
   assert.match(modalSource, /intervalMs: 10000/);
+  assert.match(modalSource, /\+ 5 \* 60 \* 1000/, 'order deadline persists from creation and is not reset on reload');
+  assert.match(modalSource, /productionOrderTimedOut\(productionOrder\)/);
+  assert.match(modalSource, /const verifyBeforeRebuy = async/);
+  assert.match(modalSource, /productionQuery\.textContent = '查询原订单'/);
+  assert.match(modalSource, /restoreProductionOrderHistory\(storage\)/);
   const productionAdapterSource = read('src/lib/keyguard-payment/production-payment-adapter.mjs');
   assert.match(productionAdapterSource, /keyguard-pay-v1\.a2606836819\.workers\.dev/);
   assert.match(modalSource, /KeyGuard 支付联调 · ¥0\.01 测试交易/);

@@ -7,7 +7,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     <header class="flex items-start justify-between gap-4 border-b border-slate-100 pb-4">
       <div>
         <p class="text-xs font-semibold uppercase tracking-[.16em] text-blue-600">KEYGUARD · 授权服务</p>
-        <h2 id="kg-payment-title" class="mt-1 text-xl font-bold text-slate-900">购买 KeyGuard · ¥6.80</h2>
+        <h2 id="kg-payment-title" class="mt-1 text-xl font-bold text-slate-900">KeyGuard 受控验收 · ¥0.01</h2>
       </div>
       <div class="flex items-center gap-2">
         <span id="kg-payment-mode-badge" class="hidden rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 text-[10px] font-bold tracking-[.12em] text-amber-900">TEST MODE</span>
@@ -23,7 +23,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         </div>
         <p id="kg-payment-production-status" class="mt-4 font-semibold text-slate-900" role="status" aria-live="polite">准备开始购买</p>
         <p id="kg-payment-production-detail" class="mt-1 text-sm leading-6 text-slate-600">确认订单后，页面将显示付款方式和应付金额。</p>
-        <button id="kg-payment-production-create" class="mt-4 min-h-11 w-full rounded-xl bg-[#1A2B4C] px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">立即购买 · ¥6.80</button>
+        <button id="kg-payment-production-create" class="mt-4 min-h-11 w-full rounded-xl bg-[#1A2B4C] px-4 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50" type="button">立即购买 · ¥0.01</button>
         <button id="kg-payment-production-query" class="mt-2 hidden min-h-11 w-full rounded-xl border border-blue-200 bg-white px-4 text-sm font-semibold text-blue-900 hover:bg-blue-50" type="button">查询订单状态</button>
         <div id="kg-payment-production-qr-panel" class="mt-4 hidden rounded-2xl border border-slate-200 bg-white p-5 text-center">
           <img id="kg-payment-production-qr" class="mx-auto h-44 w-44 rounded-lg bg-white object-contain" alt="KeyGuard 微信支付二维码" width="176" height="176" referrerpolicy="no-referrer" />
@@ -235,7 +235,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     let productionPollingPaused = false;
     let productionPollDeadline = null;
     let productionPoller = null;
-    let displayedAmountFen = 680;
+    let displayedAmountFen = 1;
 
     const updateDisplayedPrice = (amountFen) => {
       displayedAmountFen = amountFen === 1 ? 1 : 680;
@@ -254,7 +254,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         const health = await productionApi.getHealth();
         updateDisplayedPrice(health.salesMode === 'ACCEPTANCE' && health.checkoutOpen ? 1 : 680);
       } catch {
-        updateDisplayedPrice(680);
+        updateDisplayedPrice(1);
       }
     };
 

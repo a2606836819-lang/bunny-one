@@ -207,7 +207,7 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
   assert.match(productHtml, /KeyGuard 个人永久授权/);
   assert.match(productHtml, /微信联系咨询/);
-  assert.match(productHtml, /购买 KeyGuard · ¥6\.80/);
+  assert.match(productHtml, /立即购买 · ¥0\.01/);
   assert.match(productHtml, /创建 0\.01 元测试订单/);
   assert.match(productHtml, /当前环境仅供界面预览/);
   assert.doesNotMatch(productHtml, /TEST ONLY|模拟扫码付款|KG-MOCK-NOT-A-REAL-LICENSE/);

@@ -180,8 +180,11 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   const productSource = read('src/components/KeyGuardProduct.astro');
   assert.equal((productSource.match(/data-keyguard-purchase/g) || []).length, 4, 'all four existing purchase entries should open the shared dialog');
   assert.match(productSource, /KeyGuardPaymentModal/);
+  assert.match(productSource, /data-keyguard-product-price/);
 
   const modalSource = read('src/components/KeyGuardPaymentModal.astro');
+  assert.match(modalSource, /refreshDisplayedPrice/);
+  assert.match(modalSource, /salesMode === 'ACCEPTANCE' && health\.checkoutOpen/);
   assert.match(modalSource, /id="kg-payment-test-panel" class="hidden" data-test-only/, 'test panel must stay hidden by default');
   assert.match(modalSource, /type="password"[^>]*autocomplete="off"/, 'test passphrase input must be masked');
   assert.match(modalSource, /真实支付联调 · 0\.01 元测试交易/);
@@ -202,9 +205,9 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   assert.match(modalSource, /PUBLIC_KEYGUARD_LEGACY_TEST_ENABLED === 'true'/, 'legacy 1-fen test entry must be off in normal production builds');
 
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
-  assert.match(productHtml, /KeyGuard 在线购买/);
-  assert.match(productHtml, /微信联系购买 · bunny1442/);
-  assert.match(productHtml, /购买 KeyGuard · ¥6\.8/);
+  assert.match(productHtml, /KeyGuard 个人永久授权/);
+  assert.match(productHtml, /微信联系咨询/);
+  assert.match(productHtml, /购买 KeyGuard · ¥6\.80/);
   assert.match(productHtml, /创建 0\.01 元测试订单/);
   assert.match(productHtml, /当前环境仅供界面预览/);
   assert.doesNotMatch(productHtml, /TEST ONLY|模拟扫码付款|KG-MOCK-NOT-A-REAL-LICENSE/);
@@ -233,9 +236,8 @@ test('KeyGuard internal test download metadata and archive integrity are accurat
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
 
   assert.match(productHtml, /v1\.0\.0 内部测试候选包/);
-  assert.match(productHtml, /仅供测试下载验收，非正式发行/);
   assert.match(productHtml, /Microsoft 官方最新版 Visual C\+\+ Redistributable（x64，v14）/);
-  assert.match(productHtml, /下载内部测试候选版/);
+  assert.match(productHtml, /免费下载/);
   assert.match(productHtml, /Windows 10 \/ 11，64 位/);
   assert.match(productHtml, /首次运行提供 3 天免费试用/);
   assert.match(productHtml, /16,786,635 字节（16\.01 MiB）/);

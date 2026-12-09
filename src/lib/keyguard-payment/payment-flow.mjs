@@ -134,6 +134,64 @@ export function createSingleFlightPoller(poll, {
   });
 }
 
+export function productionPollIntervalMs(elapsedMs) {
+  if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return 3000;
+  if (elapsedMs < 30_000) return 3000;
+  if (elapsedMs < 120_000) return 5000;
+  if (elapsedMs < 300_000) return 10_000;
+  return 0;
+}
+
+/** Single-flight, elapsed-time polling for production orders; stop() cancels the next scheduled read. */
+export function createElapsedSingleFlightPoller(poll, {
+  intervalForElapsed = productionPollIntervalMs,
+  nowFn = Date.now,
+  startAtFn = nowFn,
+  setTimeoutFn = setTimeout,
+  clearTimeoutFn = clearTimeout,
+  onError = () => {},
+} = {}) {
+  let timer = null;
+  let running = false;
+  let inFlight = false;
+  let startedAt = 0;
+
+  const schedule = () => {
+    if (!running || timer !== null) return;
+    const delay = intervalForElapsed(nowFn() - startedAt);
+    if (!Number.isFinite(delay) || delay <= 0) { running = false; return; }
+    timer = setTimeoutFn(() => { timer = null; void tick(); }, delay);
+  };
+
+  const tick = async (allowStopped = false) => {
+    if (!running && !allowStopped) return false;
+    if (inFlight) { schedule(); return false; }
+    inFlight = true;
+    try { await poll(); return true; }
+    catch (error) { onError(error); return false; }
+    finally { inFlight = false; schedule(); }
+  };
+
+  return Object.freeze({
+    start() {
+      if (running) return false;
+      running = true;
+      startedAt = startAtFn();
+      schedule();
+      return true;
+    },
+    stop() {
+      if (!running && timer === null) return false;
+      running = false;
+      if (timer !== null) clearTimeoutFn(timer);
+      timer = null;
+      return true;
+    },
+    pollNow: () => tick(true),
+    get running() { return running; },
+  });
+}
+
 // 仅测试模拟流程使用 sessionStorage；不保存付款凭证或授权码。
 export function saveDevPaymentSession(storage, session) {
   if (!storage || session?.kind !== 'mock' || !DEV_SESSION_STATES.has(session.state)) return false;

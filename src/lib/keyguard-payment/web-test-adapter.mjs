@@ -111,7 +111,7 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch, endpoi
     throw new TypeError('fetchFn must be a function');
   }
 
-  const request = async (url, payload, headers, networkCode) => {
+  const request = async (url, payload, headers, networkCode, signal) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     try {
@@ -123,7 +123,7 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch, endpoi
         credentials: 'omit',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: controller.signal,
+        signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
       });
       return { response, body: await readJson(response) };
     } catch (error) {
@@ -166,7 +166,7 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch, endpoi
       return assertCreateOrder(body, endpoint.id);
     },
 
-    async getOrderStatus({ orderId, token, endpointId } = {}) {
+    async getOrderStatus({ orderId, token, endpointId, signal } = {}) {
       const endpoint = endpointResolver(endpointId);
       if (!endpoint || !isText(orderId, 256) || !isText(token, 4096)) {
         throw new WebTestApiError('INVALID_ORDER_RESPONSE');
@@ -177,6 +177,7 @@ export function createWebTestPaymentAdapter({ fetchFn = globalThis.fetch, endpoi
         { orderId, token },
         { 'Content-Type': 'application/json' },
         'NETWORK_ERROR',
+        signal,
       );
       const code = errorCodeFrom(body);
       if (!response.ok || code) {

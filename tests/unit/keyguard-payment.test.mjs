@@ -10,7 +10,9 @@ import {
   clearTestOrderAttempt,
   clearTestOrderSession,
   createIdempotencyKey,
+  createElapsedSingleFlightPoller,
   createSingleFlightPoller,
+  productionPollIntervalMs,
   isActivePaymentState,
   restoreDevPaymentSession,
   restoreTestOrderAttempt,
@@ -32,7 +34,12 @@ import {
   testErrorMessage,
 } from '../../src/lib/keyguard-payment/payment-config.mjs';
 import { WebTestApiError, createWebTestPaymentAdapter } from '../../src/lib/keyguard-payment/web-test-adapter.mjs';
-import { ProductionPaymentError, PRODUCTION_API_BASE, PRODUCTION_ORDER_ATTEMPT_KEY, PRODUCTION_ORDER_SESSION_KEY, PRODUCTION_ORDER_HISTORY_KEY, createProductionPaymentAdapter, saveProductionOrderAttempt, restoreProductionOrderAttempt, clearProductionOrderAttempt, clearProductionOrderSession, saveProductionOrderSession, restoreProductionOrderSession, restoreProductionOrderHistory } from '../../src/lib/keyguard-payment/production-payment-adapter.mjs';
+import { ProductionPaymentError, PRODUCTION_API_BASE, createProductionPaymentAdapter } from '../../src/lib/keyguard-payment/production-payment-adapter.mjs';
+import { clearLegacyCheckoutStorage } from '../../src/lib/keyguard-payment/legacy-checkout-storage.mjs';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import * as paymentFlow from '../../src/lib/keyguard-payment/payment-flow.mjs';
+import * as paymentConfig from '../../src/lib/keyguard-payment/payment-config.mjs';
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
@@ -166,6 +173,45 @@ test('poller reports errors and releases its in-flight guard', async () => {
   assert.equal(await poller.pollNow(), true);
   assert.equal(errors, 1);
   poller.stop();
+});
+
+test('production polling uses the requested 3s/5s/10s stages and stops at five minutes', async () => {
+  assert.equal(productionPollIntervalMs(0), 3000);
+  assert.equal(productionPollIntervalMs(29_999), 3000);
+  assert.equal(productionPollIntervalMs(30_000), 5000);
+  assert.equal(productionPollIntervalMs(119_999), 5000);
+  assert.equal(productionPollIntervalMs(120_000), 10_000);
+  assert.equal(productionPollIntervalMs(299_999), 10_000);
+  assert.equal(productionPollIntervalMs(300_000), 0);
+
+  let now = 0;
+  let nextId = 0;
+  const timers = new Map();
+  let calls = 0;
+  const poller = createElapsedSingleFlightPoller(async () => { calls += 1; }, {
+    nowFn: () => now,
+    setTimeoutFn: (callback, delay) => { const id = ++nextId; timers.set(id, { callback, delay }); return id; },
+    clearTimeoutFn: (id) => timers.delete(id),
+  });
+  const runNext = async (at) => {
+    const [id, timer] = timers.entries().next().value;
+    timers.delete(id);
+    now = at;
+    timer.callback();
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  assert.equal(poller.start(), true);
+  assert.equal([...timers.values()][0].delay, 3000);
+  await runNext(30_000);
+  assert.equal(calls, 1);
+  assert.equal([...timers.values()][0].delay, 5000);
+  await runNext(120_000);
+  assert.equal(calls, 2);
+  assert.equal([...timers.values()][0].delay, 10_000);
+  await runNext(300_000);
+  assert.equal(calls, 3);
+  assert.equal(poller.running, false);
+  assert.equal(timers.size, 0);
 });
 
 test('mock order creation is idempotent and mock license is explicitly unusable', async () => {
@@ -684,6 +730,21 @@ test('production adapter validates acceptance price and rejects unsigned, client
   }
 });
 
+test('production adapter accepts either signed desktop QR or mobile payment URL', async () => {
+  const base = productionOrder({ mode: 'ACCEPTANCE', amountFen: 1 });
+  for (const [override, expected] of [
+    [{ qrCode: '' }, { qrCode: '', payUrl: base.payUrl }],
+    [{ payUrl: '' }, { qrCode: base.qrCode, payUrl: '' }],
+  ]) {
+    const adapter = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse({ ...base, ...override })) });
+    const order = await adapter.createOrder({ idempotencyKey: 'a'.repeat(64) });
+    assert.equal(order.qrCode, expected.qrCode);
+    assert.equal(order.payUrl, expected.payUrl);
+  }
+  const unavailable = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse({ ...base, qrCode: '', payUrl: '' })) });
+  await assert.rejects(unavailable.createOrder({ idempotencyKey: 'a'.repeat(64) }), error => error.code === 'INVALID_CREATE_RESPONSE');
+});
+
 test('production adapter maps CLOSED errors and preserves uncertain request identity', async () => {
   const closed = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse({ error: 'CHECKOUT_CLOSED' }, { ok: false, status: 503 })) });
   await assert.rejects(closed.createOrder({ idempotencyKey: 'e'.repeat(64) }), error => error.code === 'CHECKOUT_CLOSED');
@@ -708,28 +769,212 @@ test('production order retrieval preserves trusted terminal closure for safe ret
   assert.equal((await adapter.getOrderStatus({ orderId, token: 'b'.repeat(64), mode: 'ACCEPTANCE' })).status, 'CLOSED');
 });
 
-test('production checkout session restores only private order credentials and never stores delivered license code', () => {
-  const storage = memoryStorage();
-  const attempt = { idempotencyKey: '9'.repeat(64) };
-  assert.equal(saveProductionOrderAttempt(storage, attempt), true);
-  assert.deepEqual(restoreProductionOrderAttempt(storage), attempt);
-  const session = { ...productionOrder(), idempotencyKey: attempt.idempotencyKey, createdAt: 1_800_000_000_000 };
-  session.qrCodeExpiresAtUtc = '2027-01-01T00:05:00.000Z';
-  assert.equal(saveProductionOrderSession(storage, session), true);
-  const restored = restoreProductionOrderSession(storage);
-  assert.equal(restored.token, session.token);
-  assert.equal(restored.status, 'PENDING');
-  assert.equal(restored.qrCodeExpiresAtUtc, session.qrCodeExpiresAtUtc);
-  assert.equal(JSON.stringify(restored).includes('licenseCode'), false);
-  assert.equal(storage.raw(PRODUCTION_ORDER_SESSION_KEY).includes('licenseCode'), false);
-  const history = restoreProductionOrderHistory(storage);
-  assert.equal(history.length, 1);
-  assert.equal(history[0].token, session.token);
-  assert.equal(storage.raw(PRODUCTION_ORDER_HISTORY_KEY).includes('licenseCode'), false);
-  clearProductionOrderSession(storage);
-  assert.equal(restoreProductionOrderSession(storage), null);
-  assert.equal(restoreProductionOrderHistory(storage)[0].token, session.token, 'clearing the active modal session must retain original order credentials for callbacks and recovery');
-  clearProductionOrderAttempt(storage);
-  assert.equal(restoreProductionOrderAttempt(storage), null);
-  assert.equal(storage.raw(PRODUCTION_ORDER_ATTEMPT_KEY), undefined);
+test('production order retrieval preserves database outages as unknown, never unpaid', async () => {
+  const orderId = `KGPROD${'a'.repeat(24)}`;
+  const adapter = createProductionPaymentAdapter({ fetchFn: fakeFetch(async () => jsonResponse(
+    { code: 'DATABASE_UNAVAILABLE', error: '订单状态暂时无法查询' }, { ok: false, status: 503 },
+  )) });
+  await assert.rejects(adapter.getOrderStatus({ orderId, token: 'b'.repeat(64), mode: 'ACCEPTANCE' }),
+    error => error.code === 'DATABASE_UNAVAILABLE');
+});
+
+test('checkout initialization removes only legacy payment keys in both storage areas', () => {
+  const keys = [
+    'keyguard.checkout.production.v1', 'keyguard.checkout.production.attempt.v1',
+    'keyguard.checkout.production.history.v1', 'keyguard.checkout.test.v1',
+    'keyguard.checkout.test.attempt.v1', 'keyguard.checkout.mock.v1',
+  ];
+  const makeStorage = () => {
+    const values = new Map(keys.map(key => [key, '{"status":"DELIVERED","licenseCode":"old"}']));
+    values.set('preferences.theme', 'dark');
+    return { removeItem: key => values.delete(key), values };
+  };
+  const sessionStorage = makeStorage();
+  const localStorage = makeStorage();
+  clearLegacyCheckoutStorage({ sessionStorage, localStorage });
+  assert.deepEqual([...sessionStorage.values], [['preferences.theme', 'dark']]);
+  assert.deepEqual([...localStorage.values], [['preferences.theme', 'dark']]);
+  const fallbackStorage = makeStorage();
+  clearLegacyCheckoutStorage({ get sessionStorage() { throw Error('disabled'); }, localStorage: fallbackStorage });
+  assert.deepEqual([...fallbackStorage.values], [['preferences.theme', 'dark']]);
+});
+
+async function checkoutPage(fetchFn, storage = memoryStorage()) {
+  const source = readFileSync(new URL('../../src/components/KeyGuardPaymentModal.astro', import.meta.url), 'utf8')
+    .match(/<script>([\s\S]+?)<\/script>/)[1]
+    .replace(/^\s*import\s+[\s\S]*?;\r?\n/gm, '\n')
+    .replaceAll('import.meta.env', 'buildEnv');
+  const elements = new Map();
+  const timers = new Map();
+  const clipboard = [];
+  const makeElement = () => {
+    const events = {};
+    const attributes = new Map();
+    return {
+      events, hidden: false, disabled: false, textContent: '', value: '',
+      classList: { toggle() {} }, focus() {}, querySelector() { return null; }, querySelectorAll() { return []; },
+      addEventListener(type, handler) { events[type] = handler; },
+      getAttribute(name) { return attributes.get(name) ?? null; },
+      setAttribute(name, value) { attributes.set(name, value); },
+      removeAttribute(name) { attributes.delete(name); },
+    };
+  };
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, makeElement());
+    return elements.get(id);
+  };
+  const purchase = makeElement();
+  get('kg-product').querySelectorAll = () => [purchase];
+  get('kg-payment-modal').hidden = true;
+  const window = {
+    ...makeElement(), sessionStorage: storage, localStorage: memoryStorage(),
+    location: { search: '', hash: '', origin: 'https://example.test' },
+    setTimeout(handler, ms) { const key = Symbol(); timers.set(key, { handler, ms }); return key; },
+    clearTimeout(key) { timers.delete(key); },
+  };
+  const context = {
+    ...paymentFlow, ...paymentConfig, createWebTestPaymentAdapter, clearLegacyCheckoutStorage,
+    createProductionPaymentAdapter: () => createProductionPaymentAdapter({ fetchFn }),
+    createElapsedSingleFlightPoller: (poll, opts) => paymentFlow.createElapsedSingleFlightPoller(poll, {
+      ...opts, setTimeoutFn: window.setTimeout, clearTimeoutFn: window.clearTimeout,
+    }),
+    crypto, URLSearchParams, AbortController, window, buildEnv: {},
+    document: { getElementById: get, body: { style: {} } },
+    navigator: { clipboard: { async writeText(text) { clipboard.push(text); } } },
+  };
+  await vm.runInNewContext(`(async () => { ${source} })()`, context);
+  return {
+    get, timers, clipboard,
+    open: () => purchase.events.click({ preventDefault() {} }),
+    close: () => get('kg-payment-modal').events.keydown({ key: 'Escape' }),
+    leave: () => window.events.pagehide(),
+    buy: () => get('kg-payment-production-create').events.click(),
+  };
+}
+
+const settleCheckout = () => new Promise(resolve => setImmediate(resolve));
+
+test('delivered checkout stops polling, copies the current code, and a refresh starts with no order', async () => {
+  const original = memoryStorage();
+  const order = productionOrder();
+  let status = 'PENDING';
+  const transport = fakeFetch(url => jsonResponse(url.endsWith('/create-order') ? order : {
+    orderId: order.orderId, mode: order.mode, status,
+    licenseCode: status === 'DELIVERED' ? 'synthetic-code' : null,
+    licenseValidUntilUtc: status === 'DELIVERED' ? '2027-01-01T00:00:00Z' : null,
+  }));
+  const page = await checkoutPage(transport, original);
+  page.open();
+  assert.equal(transport.calls.length, 0, 'page load and opening the dialog do not query payment');
+  page.buy();
+  page.buy();
+  await settleCheckout();
+  assert.equal(transport.calls.filter(x => x.url.endsWith('/create-order')).length, 1);
+  status = 'DELIVERED';
+  const scheduled = [...page.timers.entries()].find(([, timer]) => timer.ms < 10_000);
+  assert.ok(scheduled);
+  page.timers.delete(scheduled[0]);
+  scheduled[1].handler();
+  await settleCheckout();
+  assert.equal(page.timers.size, 0);
+  assert.equal(page.get('kg-payment-production-code').textContent, 'synthetic-code');
+  await page.get('kg-payment-production-copy').events.click();
+  assert.deepEqual(page.clipboard, ['synthetic-code']);
+
+  original.setItem('keyguard.checkout.production.v1', JSON.stringify({ ...order, status, licenseCode: 'old' }));
+  original.setItem('keyguard.checkout.production.history.v1', JSON.stringify([{ ...order, status }]));
+  const requestCount = transport.calls.length;
+  const refreshed = await checkoutPage(transport, original);
+  refreshed.open();
+  assert.equal(transport.calls.length, requestCount);
+  assert.equal(refreshed.timers.size, 0);
+  assert.equal(refreshed.get('kg-payment-production-create').disabled, false);
+  assert.equal(refreshed.get('kg-payment-production-code').textContent, '');
+  assert.equal(original.getItem('keyguard.checkout.production.v1'), null);
+  assert.equal(original.getItem('keyguard.checkout.production.history.v1'), null);
+  status = 'PENDING';
+  refreshed.buy();
+  await settleCheckout();
+  const creates = transport.calls.filter(x => x.url.endsWith('/create-order'));
+  assert.equal(creates.length, 2, 'the same browser can buy again after refresh');
+  assert.notEqual(creates[0].options.body, creates[1].options.body, 'refresh starts a new checkout attempt');
+  refreshed.close();
+});
+
+test('uncertain checkout never retries automatically and explicit retry keeps the same key', async () => {
+  const transport = fakeFetch(() => { throw Error('offline'); });
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  await settleCheckout();
+  assert.equal(transport.calls.length, 1);
+  assert.equal(page.timers.size, 0);
+  assert.equal(page.get('kg-payment-production-create').disabled, false);
+  assert.equal(page.get('kg-payment-production-status').textContent, '下单结果待确认');
+  page.close();
+  page.open();
+  assert.equal(transport.calls.length, 1);
+  page.buy();
+  await settleCheckout();
+  assert.equal(transport.calls.length, 2);
+  assert.equal(transport.calls[0].options.body, transport.calls[1].options.body);
+});
+
+test('checkout closed explains the sales gate and stops repeat submissions on the same page', async () => {
+  const transport = fakeFetch(() => jsonResponse({ code: 'CHECKOUT_CLOSED' }, { ok: false, status: 503 }));
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  await settleCheckout();
+  assert.equal(page.get('kg-payment-production-status').textContent, '在线购买尚未开放');
+  assert.equal(page.get('kg-payment-production-create').disabled, true);
+  page.close();
+  page.open();
+  page.buy();
+  assert.equal(transport.calls.length, 1);
+  assert.equal(page.timers.size, 0);
+});
+
+test('closing the payment dialog aborts the current query and clears scheduled reads', async () => {
+  let querySignal;
+  const transport = fakeFetch((url, options) => {
+    if (url.endsWith('/create-order')) return jsonResponse(productionOrder());
+    querySignal = options.signal;
+    return new Promise((resolve, reject) => querySignal.addEventListener('abort', () => reject(querySignal.reason), { once: true }));
+  });
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  await settleCheckout();
+  assert.ok(querySignal && !querySignal.aborted);
+  page.close();
+  await settleCheckout();
+  assert.equal(querySignal.aborted, true);
+  assert.equal(page.timers.size, 0);
+  assert.equal(transport.calls.length, 2);
+  page.leave();
+  assert.equal(page.get('kg-payment-production-create').disabled, false);
+});
+
+test('an idle second tab adds no queries and a timed-out checkout stops its timers', async () => {
+  const order = productionOrder();
+  const transport = fakeFetch(url => jsonResponse(url.endsWith('/create-order') ? order : {
+    orderId: order.orderId, mode: order.mode, status: 'PENDING',
+  }));
+  const first = await checkoutPage(transport);
+  first.open();
+  first.buy();
+  await settleCheckout();
+  const second = await checkoutPage(transport);
+  second.open();
+  assert.equal(second.timers.size, 0);
+  assert.equal(transport.calls.length, 2);
+  const deadline = [...first.timers.entries()].find(([, timer]) => timer.ms > 10_000);
+  assert.ok(deadline);
+  first.timers.delete(deadline[0]);
+  deadline[1].handler();
+  assert.equal(first.timers.size, 0);
+  assert.equal(first.get('kg-payment-production-create').disabled, false);
+  assert.equal(first.get('kg-payment-production-qr').getAttribute('src'), null);
+  assert.equal(transport.calls.length, 2);
 });

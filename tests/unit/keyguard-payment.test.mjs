@@ -806,6 +806,8 @@ async function checkoutPage(fetchFn, storage = memoryStorage()) {
     .replaceAll('import.meta.env', 'buildEnv');
   const elements = new Map();
   const timers = new Map();
+  const intervals = new Map();
+  let elapsed = 0;
   const clipboard = [];
   const makeElement = () => {
     const events = {};
@@ -831,6 +833,8 @@ async function checkoutPage(fetchFn, storage = memoryStorage()) {
     location: { search: '', hash: '', origin: 'https://example.test' },
     setTimeout(handler, ms) { const key = Symbol(); timers.set(key, { handler, ms }); return key; },
     clearTimeout(key) { timers.delete(key); },
+    setInterval(handler) { const key = Symbol(); intervals.set(key, handler); return key; },
+    clearInterval(key) { intervals.delete(key); },
   };
   const context = {
     ...paymentFlow, ...paymentConfig, createWebTestPaymentAdapter, clearLegacyCheckoutStorage,
@@ -838,17 +842,19 @@ async function checkoutPage(fetchFn, storage = memoryStorage()) {
     createElapsedSingleFlightPoller: (poll, opts) => paymentFlow.createElapsedSingleFlightPoller(poll, {
       ...opts, setTimeoutFn: window.setTimeout, clearTimeoutFn: window.clearTimeout,
     }),
-    crypto, URLSearchParams, AbortController, window, buildEnv: {},
+    crypto, URLSearchParams, AbortController, window, buildEnv: {}, performance: { now: () => elapsed },
     document: { getElementById: get, body: { style: {} } },
     navigator: { clipboard: { async writeText(text) { clipboard.push(text); } } },
   };
   await vm.runInNewContext(`(async () => { ${source} })()`, context);
   return {
-    get, timers, clipboard,
+    get, timers, intervals, clipboard,
+    tickElapsed(ms) { elapsed += ms; for (const update of intervals.values()) update(); },
     open: () => purchase.events.click({ preventDefault() {} }),
     close: () => get('kg-payment-modal').events.keydown({ key: 'Escape' }),
     leave: () => window.events.pagehide(),
     buy: () => get('kg-payment-production-create').events.click(),
+    confirm: () => get('kg-payment-production-confirm').events.click(),
   };
 }
 
@@ -865,11 +871,17 @@ test('delivered checkout stops polling, copies the current code, and a refresh s
   }));
   const page = await checkoutPage(transport, original);
   page.open();
+  const progress = page.get('kg-payment-production-progress');
+  assert.equal(progress.hidden, true);
   assert.equal(transport.calls.length, 0, 'page load and opening the dialog do not query payment');
   page.buy();
   page.buy();
   await settleCheckout();
   assert.equal(transport.calls.filter(x => x.url.endsWith('/create-order')).length, 1);
+  assert.equal(progress.hidden, false);
+  assert.equal(page.get('kg-payment-step-qr').getAttribute('data-state'), 'ready');
+  assert.equal(page.get('kg-payment-step-payment').getAttribute('aria-current'), 'step');
+  assert.equal(page.get('kg-payment-step-license').getAttribute('data-state'), 'waiting');
   status = 'DELIVERED';
   const scheduled = [...page.timers.entries()].find(([, timer]) => timer.ms < 10_000);
   assert.ok(scheduled);
@@ -877,6 +889,10 @@ test('delivered checkout stops polling, copies the current code, and a refresh s
   scheduled[1].handler();
   await settleCheckout();
   assert.equal(page.timers.size, 0);
+  assert.equal(page.intervals.size, 0);
+  assert.equal(progress.hidden, false);
+  assert.equal(page.get('kg-payment-step-payment').getAttribute('aria-current'), null);
+  assert.equal(page.get('kg-payment-step-license').getAttribute('data-state'), 'complete');
   assert.equal(page.get('kg-payment-production-code').textContent, 'synthetic-code');
   await page.get('kg-payment-production-copy').events.click();
   assert.deepEqual(page.clipboard, ['synthetic-code']);
@@ -888,6 +904,7 @@ test('delivered checkout stops polling, copies the current code, and a refresh s
   refreshed.open();
   assert.equal(transport.calls.length, requestCount);
   assert.equal(refreshed.timers.size, 0);
+  assert.equal(refreshed.get('kg-payment-production-progress').hidden, true);
   assert.equal(refreshed.get('kg-payment-production-create').disabled, false);
   assert.equal(refreshed.get('kg-payment-production-code').textContent, '');
   assert.equal(original.getItem('keyguard.checkout.production.v1'), null);
@@ -899,6 +916,104 @@ test('delivered checkout stops polling, copies the current code, and a refresh s
   assert.equal(creates.length, 2, 'the same browser can buy again after refresh');
   assert.notEqual(creates[0].options.body, creates[1].options.body, 'refresh starts a new checkout attempt');
   refreshed.close();
+});
+
+test('verified payment advances the active step, while delivery timeout hides progress', async () => {
+  const order = productionOrder();
+  const transport = fakeFetch(url => jsonResponse(url.endsWith('/create-order') ? order : {
+    orderId: order.orderId, mode: order.mode, status: 'PAID',
+  }));
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  await settleCheckout();
+  assert.equal(page.get('kg-payment-production-progress').hidden, false);
+  assert.equal(page.get('kg-payment-step-payment').getAttribute('data-state'), 'complete');
+  assert.equal(page.get('kg-payment-step-license').getAttribute('aria-current'), 'step');
+  assert.equal(page.get('kg-payment-production-code').textContent, '');
+
+  const deadline = [...page.timers.entries()].find(([, timer]) => timer.ms > 10_000);
+  assert.ok(deadline);
+  page.timers.delete(deadline[0]);
+  deadline[1].handler();
+  assert.equal(page.get('kg-payment-production-progress').hidden, true);
+  assert.equal(page.get('kg-payment-production-status').textContent, '付款已确认');
+  assert.equal(page.timers.size, 0);
+  assert.equal(transport.calls.length, 2);
+});
+
+test('manual confirmation checks the current order once and automatic polling still delivers it', async () => {
+  const order = productionOrder();
+  let finishManual;
+  let firstSignal;
+  let reads = 0;
+  const transport = fakeFetch((url, options) => {
+    if (url.endsWith('/create-order')) return jsonResponse(order);
+    const body = JSON.parse(options.body);
+    assert.equal(body.orderId, order.orderId);
+    assert.equal(body.token, order.token);
+    if (++reads === 1) {
+      assert.equal(body.manualConfirm, undefined);
+      firstSignal = options.signal;
+      return new Promise((resolve, reject) => firstSignal.addEventListener('abort', () => reject(firstSignal.reason), { once: true }));
+    }
+    if (body.manualConfirm) return new Promise(resolve => { finishManual = resolve; });
+    return jsonResponse({
+      orderId: order.orderId, mode: order.mode, status: 'DELIVERED',
+      licenseCode: 'synthetic-code', licenseValidUntilUtc: '2027-01-01T00:00:00Z',
+    });
+  });
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  await settleCheckout();
+  page.tickElapsed(46_000);
+  assert.equal(page.get('kg-payment-production-elapsed').textContent, '本页已等待 00:46');
+  assert.equal(page.get('kg-payment-production-wait-message').textContent, '支付确认时间稍长，系统仍在查询，请勿重复付款。');
+  assert.equal(transport.calls.length, 2, 'the visible timer does not request order status');
+  page.confirm();
+  page.confirm();
+  assert.equal(firstSignal.aborted, true);
+  assert.equal(page.get('kg-payment-production-confirm').disabled, true);
+  assert.equal(page.get('kg-payment-production-confirm').textContent, '正在确认付款');
+  assert.equal(transport.calls.length, 3);
+  finishManual(jsonResponse({ orderId: order.orderId, mode: order.mode, status: 'PENDING', manualCheck: 'NOT_FOUND' }));
+  await settleCheckout();
+  assert.equal(page.get('kg-payment-production-confirm').disabled, false);
+  assert.equal(page.get('kg-payment-production-confirm-result').textContent, '暂未查询到付款记录，请稍后重试');
+
+  const pending = [...page.timers.entries()].find(([, timer]) => timer.ms < 10_000);
+  assert.ok(pending);
+  page.timers.delete(pending[0]);
+  pending[1].handler();
+  await settleCheckout();
+  assert.equal(page.get('kg-payment-production-code').textContent, 'synthetic-code');
+  assert.equal(page.get('kg-payment-production-confirm-panel').hidden, true);
+  assert.equal(page.timers.size, 0);
+  assert.equal(page.intervals.size, 0);
+});
+
+test('manual confirmation can return the license immediately without scheduling another read', async () => {
+  const order = productionOrder();
+  const transport = fakeFetch((url, options) => {
+    if (url.endsWith('/create-order')) return jsonResponse(order);
+    const status = JSON.parse(options.body).manualConfirm ? 'DELIVERED' : 'PENDING';
+    return jsonResponse({
+      orderId: order.orderId, mode: order.mode, status,
+      licenseCode: status === 'DELIVERED' ? 'synthetic-code' : null,
+      licenseValidUntilUtc: status === 'DELIVERED' ? '2027-01-01T00:00:00Z' : null,
+    });
+  });
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  await settleCheckout();
+  page.confirm();
+  await settleCheckout();
+  assert.equal(transport.calls.length, 3);
+  assert.equal(page.get('kg-payment-production-code').textContent, 'synthetic-code');
+  assert.equal(page.timers.size, 0);
+  assert.equal(page.intervals.size, 0);
 });
 
 test('uncertain checkout never retries automatically and explicit retry keeps the same key', async () => {
@@ -951,6 +1066,8 @@ test('closing the payment dialog aborts the current query and clears scheduled r
   await settleCheckout();
   assert.equal(querySignal.aborted, true);
   assert.equal(page.timers.size, 0);
+  assert.equal(page.intervals.size, 0);
+  assert.equal(page.get('kg-payment-production-progress').hidden, true);
   assert.equal(transport.calls.length, 2);
   page.leave();
   assert.equal(page.get('kg-payment-production-create').disabled, false);
@@ -974,6 +1091,7 @@ test('an idle second tab adds no queries and a timed-out checkout stops its time
   first.timers.delete(deadline[0]);
   deadline[1].handler();
   assert.equal(first.timers.size, 0);
+  assert.equal(first.get('kg-payment-production-progress').hidden, true);
   assert.equal(first.get('kg-payment-production-create').disabled, false);
   assert.equal(first.get('kg-payment-production-qr').getAttribute('src'), null);
   assert.equal(transport.calls.length, 2);

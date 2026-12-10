@@ -207,7 +207,8 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   assert.doesNotMatch(modalSource, /kg-payment-production-skip-old|verifyBeforeRebuy|skipUnconfirmedOrder|productionRiskOrder/, 'extra risk-confirmation and pre-rebuy history checks must be removed');
   assert.doesNotMatch(modalSource, /查询原订单|restoreProductionOrder|saveProductionOrder|\.setItem\(/);
   assert.match(modalSource, /付款后请勿刷新或关闭页面，请及时复制激活码。/);
-  assert.match(modalSource, /productionPollRequest\?\.abort\(\)/);
+  assert.match(modalSource, /productionPollRequest\?\.controller\.abort\(\)/);
+  assert.match(modalSource, /id="kg-payment-production-confirm"/);
   assert.match(modalSource, /productionCreate\?\.addEventListener\('click',[\s\S]*?void createProductionOrder\(\)/, 'purchase button should create directly without checking old history');
   const productionAdapterSource = read('src/lib/keyguard-payment/production-payment-adapter.mjs');
   assert.match(productionAdapterSource, /keyguard-pay-v1\.a2606836819\.workers\.dev/);

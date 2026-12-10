@@ -1,5 +1,6 @@
 export const PRODUCTION_API_BASE = 'https://keyguard-pay-v1.a2606836819.workers.dev';
 const REQUEST_TIMEOUT_MS = 15000;
+const STATUS_TIMEOUT_MS = 22000;
 const ORDER_ID = /^KGPROD[0-9a-f]{24}$/;
 const TOKEN = /^[0-9a-f]{64}$/;
 const IDEMPOTENCY_KEY = /^[0-9a-f]{64}$/;
@@ -66,16 +67,17 @@ function validateStatus(body, expectedOrderId, expectedMode) {
     || (body.status === 'DELIVERED' && (!licenseCode || !isCanonicalUtcTimestamp(deadline)))
     || (deadline && !isCanonicalUtcTimestamp(deadline))) throw new ProductionPaymentError('INVALID_ORDER_RESPONSE');
   return { orderId: body.orderId, status: body.status, deliveryStatus: body.deliveryStatus || '',
-    mode: body.mode, licenseCode, licenseValidUntilUtc: deadline };
+    mode: body.mode, licenseCode, licenseValidUntilUtc: deadline,
+    manualCheck: ['NOT_FOUND', 'THROTTLED', 'UNAVAILABLE'].includes(body.manualCheck) ? body.manualCheck : '' };
 }
 
 export function createProductionPaymentAdapter({ fetchFn = globalThis.fetch, apiBase = PRODUCTION_API_BASE } = {}) {
   if (typeof fetchFn !== 'function') throw new TypeError('fetchFn must be a function');
   const base = new URL(apiBase);
   if (base.protocol !== 'https:') throw new TypeError('API must use HTTPS');
-  const request = async (path, payload, fallbackCode, signal) => {
+  const request = async (path, payload, fallbackCode, signal, timeoutMs = REQUEST_TIMEOUT_MS) => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const response = await fetchFn(`${base.origin}${path}`, { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store',
@@ -112,9 +114,10 @@ export function createProductionPaymentAdapter({ fetchFn = globalThis.fetch, api
       if (!body) throw new ProductionPaymentError('CREATE_UNCERTAIN');
       return validateCreate(body);
     },
-    async getOrderStatus({ orderId, token, mode, signal } = {}) {
+    async getOrderStatus({ orderId, token, mode, signal, manualConfirm = false } = {}) {
       if (!ORDER_ID.test(orderId || '') || !TOKEN.test(token || '') || !['ACCEPTANCE', 'LIVE'].includes(mode)) throw new ProductionPaymentError('INVALID_ORDER_RESPONSE');
-      const { response, body } = await request('/api/web/order', { orderId, token }, 'NETWORK_ERROR', signal);
+      const payload = manualConfirm ? { orderId, token, manualConfirm: true } : { orderId, token };
+      const { response, body } = await request('/api/web/order', payload, 'NETWORK_ERROR', signal, STATUS_TIMEOUT_MS);
       const code = errorCode(body);
       if (!response.ok || code) throw new ProductionPaymentError(code || 'NETWORK_ERROR');
       if (!body) throw new ProductionPaymentError('INVALID_ORDER_RESPONSE');

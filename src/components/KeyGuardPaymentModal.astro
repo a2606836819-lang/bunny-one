@@ -16,7 +16,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     </header>
 
     <div id="kg-payment-live" class="mt-5" aria-live="polite">
-      <div id="kg-payment-production-fallback" class="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 sm:p-5">
+      <div id="kg-payment-production-fallback" class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
         <div class="flex items-start justify-between gap-3">
           <div><p class="font-semibold text-slate-900">KeyGuard 个人永久授权</p><p class="mt-2 text-sm leading-6 text-slate-600">一次购买，永久使用，支持本人多台设备。</p></div>
           <span id="kg-payment-production-mode" class="hidden shrink-0 rounded-full bg-amber-100 px-2 py-1 text-[10px] font-bold text-amber-900"></span>
@@ -31,6 +31,19 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
         </div>
         <p class="mt-3 text-xs leading-5 text-slate-600">付款后请勿刷新或关闭页面，请及时复制激活码。</p>
         <a target="_blank" rel="noopener noreferrer" id="kg-payment-production-pay-link" class="mt-3 hidden min-h-11 w-full items-center justify-center rounded-xl bg-[#1A2B4C] px-5 text-sm font-semibold text-white hover:bg-blue-700 md:hidden">在微信中继续付款</a>
+        <div id="kg-payment-production-confirm-panel" class="mt-3" hidden>
+          <button id="kg-payment-production-confirm" class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-900 hover:bg-slate-50 disabled:cursor-wait disabled:text-slate-500" type="button">我已付款</button>
+          <p id="kg-payment-production-confirm-result" class="mt-2 text-xs leading-5 text-slate-600" role="status" hidden></p>
+        </div>
+        <ol id="kg-payment-production-progress" class="kg-payment-progress mt-4 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-white p-3" role="list" aria-label="支付进度" hidden>
+          <li id="kg-payment-step-qr" class="kg-payment-step">扫码付款</li>
+          <li id="kg-payment-step-payment" class="kg-payment-step">确认支付</li>
+          <li id="kg-payment-step-license" class="kg-payment-step">授权交付</li>
+        </ol>
+        <div id="kg-payment-production-wait" class="mt-3 text-xs leading-5 text-slate-600" hidden>
+          <p id="kg-payment-production-elapsed" class="font-medium tabular-nums" aria-live="off"></p>
+          <p id="kg-payment-production-wait-message" class="mt-1"></p>
+        </div>
         <div id="kg-payment-production-license" class="mt-4 hidden rounded-xl border border-emerald-200 bg-emerald-50 p-4">
           <p class="text-sm font-bold text-emerald-900">授权交付完成</p>
           <p id="kg-payment-production-valid-until" class="mt-1 break-words text-xs leading-5 text-emerald-900"></p>
@@ -218,6 +231,14 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     const productionQrFallback = document.getElementById('kg-payment-production-qr-fallback');
     const productionAmount = document.getElementById('kg-payment-production-amount');
     const productionPayLink = document.getElementById('kg-payment-production-pay-link');
+    const productionConfirmPanel = document.getElementById('kg-payment-production-confirm-panel');
+    const productionConfirm = document.getElementById('kg-payment-production-confirm');
+    const productionConfirmResult = document.getElementById('kg-payment-production-confirm-result');
+    const productionProgress = document.getElementById('kg-payment-production-progress');
+    const productionSteps = ['qr', 'payment', 'license'].map(step => document.getElementById(`kg-payment-step-${step}`));
+    const productionWait = document.getElementById('kg-payment-production-wait');
+    const productionElapsed = document.getElementById('kg-payment-production-elapsed');
+    const productionWaitMessage = document.getElementById('kg-payment-production-wait-message');
     const productionLicense = document.getElementById('kg-payment-production-license');
     const productionCode = document.getElementById('kg-payment-production-code');
     const productionDeadline = document.getElementById('kg-payment-production-valid-until');
@@ -229,6 +250,8 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     let productionCheckoutClosed = false;
     let productionPollRequest = null;
     let productionPollDeadline = null;
+    let productionWaitTimer = null;
+    let productionConfirmMessage = '';
     let qrErrorForUrl = '';
     const productionOrderDeadline = order => Math.min(
       order.createdAt + 5 * 60 * 1000,
@@ -236,9 +259,46 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     );
     const isProductionOrderActive = () => ['PENDING', 'PAID'].includes(productionOrder?.status);
 
+    const renderProductionProgress = () => {
+      const delivered = productionOrder?.status === 'DELIVERED' && Boolean(productionCodeValue);
+      const checking = isModalOpen && productionPollDeadline !== null && isProductionOrderActive();
+      productionProgress.hidden = !checking && !(isModalOpen && delivered);
+      productionWait.hidden = !checking;
+      productionConfirmPanel.hidden = !checking || productionOrder?.status !== 'PENDING';
+      const confirming = productionPollRequest?.manualConfirm === true;
+      productionConfirm.disabled = confirming;
+      const confirmLabel = confirming ? '正在确认付款' : '我已付款';
+      if (productionConfirm.textContent !== confirmLabel) productionConfirm.textContent = confirmLabel;
+      if (productionConfirmResult.textContent !== productionConfirmMessage) productionConfirmResult.textContent = productionConfirmMessage;
+      productionConfirmResult.hidden = !productionConfirmMessage;
+      if (productionProgress.hidden) return;
+
+      const completed = delivered ? productionSteps.length : productionOrder.status === 'PAID' ? 2 : 1;
+      productionSteps.forEach((step, index) => {
+        const state = index < completed ? (completed === 1 ? 'ready' : 'complete')
+          : index === completed ? 'current' : 'waiting';
+        if (step.getAttribute('data-state') === state) return;
+        step.setAttribute('data-state', state);
+        if (state === 'current') step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+      });
+      updateProductionWait();
+    };
+
+    const updateProductionWait = () => {
+      if (productionWait.hidden) return;
+      const seconds = Math.floor((performance.now() - productionOrder.waitStartedAt) / 1000);
+      const clock = [Math.floor(seconds / 60), seconds % 60].map(value => String(value).padStart(2, '0')).join(':');
+      productionElapsed.textContent = `本页已等待 ${clock}`;
+      const message = productionOrder.status === 'PAID' ? '付款已确认，正在发放激活码。'
+        : seconds > 45 ? '支付确认时间稍长，系统仍在查询，请勿重复付款。'
+          : '正在确认支付结果，确认成功后将自动发放激活码。';
+      if (productionWaitMessage.textContent !== message) productionWaitMessage.textContent = message;
+    };
+
     const renderProduction = (title, detail) => {
-      productionStatus.textContent = title;
-      productionDetail.textContent = detail;
+      if (productionStatus.textContent !== title) productionStatus.textContent = title;
+      if (productionDetail.textContent !== detail) productionDetail.textContent = detail;
       const pending = productionOrder?.status === 'PENDING';
       const paid = productionOrder?.status === 'PAID';
       const delivered = productionOrder?.status === 'DELIVERED';
@@ -265,6 +325,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       productionPayLink.textContent = amount ? `在微信中支付 ${amount}` : '在微信中继续付款';
       productionLicense.classList.toggle('hidden', !productionCodeValue);
       productionCode.textContent = productionCodeValue;
+      renderProductionProgress();
       productionCreate.disabled = Boolean(productionCheckoutClosed || productionCreateRequest || pending || paid || delivered);
       productionCreate.textContent = productionCheckoutClosed ? '在线购买未开放'
         : productionCreateRequest ? '正在创建订单…'
@@ -276,9 +337,13 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
 
     const stopProductionPolling = () => {
       productionPoller.stop();
-      productionPollRequest?.abort();
+      productionPollRequest?.controller.abort();
+      productionPollRequest = null;
       if (productionPollDeadline !== null) window.clearTimeout(productionPollDeadline);
       productionPollDeadline = null;
+      if (productionWaitTimer !== null) window.clearInterval(productionWaitTimer);
+      productionWaitTimer = null;
+      productionConfirmMessage = '';
     };
 
     const finishProductionPolling = () => {
@@ -292,16 +357,24 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       renderProduction('付款码已过期', '本次付款状态未确认。若已付款，请联系微信客服核实，勿重复付款。');
     };
 
-    const queryProductionOrder = async () => {
+    const queryProductionOrder = async (manualConfirm = false) => {
       if (!isModalOpen || !productionOrder) return;
+      if (!manualConfirm && productionPollRequest) return;
+      if (manualConfirm) {
+        if (productionConfirmPanel.hidden || productionPollRequest?.manualConfirm) return;
+        productionPollRequest?.controller.abort();
+        productionConfirmMessage = '';
+      }
       const session = productionOrder;
-      const request = new AbortController();
+      const controller = new AbortController();
+      const request = { controller, manualConfirm };
       productionPollRequest = request;
+      if (manualConfirm) renderProductionProgress();
       try {
         const result = await productionApi.getOrderStatus({
-          orderId: session.orderId, token: session.token, mode: session.mode, signal: request.signal,
+          orderId: session.orderId, token: session.token, mode: session.mode, signal: controller.signal, manualConfirm,
         });
-        if (request.signal.aborted || !isModalOpen || productionOrder !== session) return;
+        if (controller.signal.aborted || !isModalOpen || productionOrder !== session) return;
         productionOrder = { ...session, status: result.status };
         if (result.status === 'DELIVERED') {
           stopProductionPolling();
@@ -310,9 +383,15 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
           productionDeadline.textContent = `激活码有效期至：${validUntil.toLocaleString('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })}`;
           renderProduction('支付成功', '请及时复制激活码，并在有效期内完成激活。');
         } else if (result.status === 'PAID') {
-          renderProduction('支付成功，正在准备激活码', '请保持当前页面打开。');
+          productionConfirmMessage = '';
+          renderProduction('付款已确认，正在生成激活码', '请保持当前页面打开。');
         } else if (result.status === 'PENDING') {
-          renderProduction('等待付款确认', '请使用下方付款方式。');
+          if (manualConfirm) {
+            productionConfirmMessage = result.manualCheck === 'NOT_FOUND' ? '暂未查询到付款记录，请稍后重试'
+              : result.manualCheck === 'THROTTLED' ? '系统仍在查询付款结果，请稍后重试。'
+                : '暂时无法确认付款，系统会继续查询。';
+          }
+          renderProduction('等待付款确认', '扫码付款后，系统会自动确认，请勿重复付款。');
         } else {
           stopProductionPolling();
           productionOrder = null;
@@ -320,13 +399,17 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
           renderProduction('订单已结束', '如已付款，请联系微信客服核实。');
         }
       } catch (error) {
-        if (!request.signal.aborted && isModalOpen && productionOrder === session) {
+        if (!controller.signal.aborted && isModalOpen && productionOrder === session) {
+          if (manualConfirm) productionConfirmMessage = '暂时无法确认付款，系统会继续查询。';
           const databaseUnavailable = ['DATABASE_UNAVAILABLE', 'ORDER_STATUS_UNAVAILABLE'].includes(error?.code);
           renderProduction(databaseUnavailable ? '暂时无法读取订单记录' : '暂时无法确认订单状态',
             '会在本次查询窗口内继续核实，请勿重复付款。');
         }
       } finally {
-        if (productionPollRequest === request) productionPollRequest = null;
+        if (productionPollRequest === request) {
+          productionPollRequest = null;
+          if (manualConfirm) renderProductionProgress();
+        }
       }
     };
 
@@ -335,13 +418,15 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     });
 
     const startProductionPolling = () => {
-      if (!isModalOpen || !isProductionOrderActive()) return;
+      if (!isModalOpen || !isProductionOrderActive() || productionPollDeadline !== null) return;
       const remaining = productionOrderDeadline(productionOrder) - Date.now();
       if (remaining <= 0) {
         finishProductionPolling();
         return;
       }
       productionPollDeadline = window.setTimeout(finishProductionPolling, remaining);
+      renderProductionProgress();
+      productionWaitTimer = window.setInterval(updateProductionWait, 1000);
       productionPoller.start();
       void productionPoller.pollNow();
     };
@@ -357,7 +442,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
       try {
         const created = await productionApi.createOrder({ idempotencyKey: productionAttemptKey, signal: request.signal });
         if (request.signal.aborted) return;
-        productionOrder = { ...created, createdAt: Date.now() };
+        productionOrder = { ...created, createdAt: Date.now(), waitStartedAt: performance.now() };
         productionAttemptKey = '';
         if (!isModalOpen) return;
         renderProduction('微信支付订单已创建', '请核对应付金额后付款。');
@@ -402,6 +487,7 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
     };
 
     productionCreate?.addEventListener('click', () => { void createProductionOrder(); });
+    productionConfirm?.addEventListener('click', () => { void queryProductionOrder(true); });
     productionQr?.addEventListener('error', () => {
       if (!productionOrder || productionQr.getAttribute('src') !== productionOrder.qrCode) return;
       qrErrorForUrl = productionOrder.qrCode;
@@ -901,6 +987,54 @@ import { WEB_TEST_ENDPOINTS } from '../lib/keyguard-payment/payment-config.mjs';
   #kg-payment-modal:not([hidden]) { display: grid; place-items: center; }
   .kg-payment-card { max-height: calc(100dvh - 2rem); }
   #kg-payment-test-key:disabled { background: #f8fafc; }
+  .kg-payment-progress[hidden] { display: none; }
+  .kg-payment-step {
+    position: relative;
+    padding-top: .7rem;
+    border-top: .25rem solid #cbd5e1;
+    color: #475569;
+    font-size: .75rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+  .kg-payment-step[data-state='complete'] {
+    border-color: #059669;
+    color: #065f46;
+  }
+  .kg-payment-step[data-state='current'] {
+    border-color: #2563eb;
+    color: #1d4ed8;
+    font-weight: 700;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #kg-payment-production-confirm:disabled::before {
+      width: .85em;
+      height: .85em;
+      flex: none;
+      border: .125em solid #cbd5e1;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: kg-payment-confirm-spin .8s linear infinite;
+      content: '';
+    }
+    @keyframes kg-payment-confirm-spin {
+      to { transform: rotate(360deg); }
+    }
+    .kg-payment-step[data-state='current']::before {
+      position: absolute;
+      top: -.25rem;
+      left: 0;
+      width: 100%;
+      height: .25rem;
+      background: linear-gradient(90deg, transparent, #bfdbfe, transparent);
+      animation: kg-payment-step-pulse 1.4s ease-in-out 3;
+      opacity: 0;
+      content: '';
+    }
+    @keyframes kg-payment-step-pulse {
+      50% { opacity: 1; }
+    }
+  }
   @media (max-width: 639px) {
     #kg-payment-modal:not([hidden]) { align-items: end; }
     .kg-payment-card { width: calc(100% - 1rem); margin: .5rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); border-radius: 1.5rem; }

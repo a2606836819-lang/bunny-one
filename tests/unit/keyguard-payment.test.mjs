@@ -860,6 +860,30 @@ async function checkoutPage(fetchFn, storage = memoryStorage()) {
 
 const settleCheckout = () => new Promise(resolve => setImmediate(resolve));
 
+test('creating an order renders the QR loading state before the signed response', async () => {
+  let reply;
+  const order = productionOrder();
+  const transport = fakeFetch(url => url.endsWith('/create-order')
+    ? new Promise(resolve => { reply = resolve; })
+    : jsonResponse({ orderId: order.orderId, mode: order.mode, status: 'PENDING' }));
+  const page = await checkoutPage(transport);
+  page.open();
+  page.buy();
+  page.buy();
+  assert.equal(page.get('kg-payment-production-generating').hidden, false);
+  assert.equal(page.get('kg-payment-production-status').textContent, '正在生成支付二维码');
+  assert.equal(page.get('kg-payment-step-qr').getAttribute('aria-current'), 'step');
+  assert.equal(page.get('kg-payment-production-confirm-panel').hidden, true);
+  assert.equal(transport.calls.length, 1);
+  reply(jsonResponse(order));
+  await settleCheckout();
+  assert.equal(page.get('kg-payment-production-generating').hidden, true);
+  assert.equal(page.get('kg-payment-production-status').textContent, '等待扫码付款');
+  assert.equal(page.get('kg-payment-step-qr').getAttribute('aria-current'), 'step');
+  assert.equal(page.get('kg-payment-production-confirm').textContent, '已付款但未显示激活码？继续确认');
+  page.close();
+});
+
 test('delivered checkout stops polling, copies the current code, and a refresh starts with no order', async () => {
   const original = memoryStorage();
   const order = productionOrder();
@@ -879,8 +903,8 @@ test('delivered checkout stops polling, copies the current code, and a refresh s
   await settleCheckout();
   assert.equal(transport.calls.filter(x => x.url.endsWith('/create-order')).length, 1);
   assert.equal(progress.hidden, false);
-  assert.equal(page.get('kg-payment-step-qr').getAttribute('data-state'), 'ready');
-  assert.equal(page.get('kg-payment-step-payment').getAttribute('aria-current'), 'step');
+  assert.equal(page.get('kg-payment-step-qr').getAttribute('aria-current'), 'step');
+  assert.equal(page.get('kg-payment-step-payment').getAttribute('data-state'), 'waiting');
   assert.equal(page.get('kg-payment-step-license').getAttribute('data-state'), 'waiting');
   status = 'DELIVERED';
   const scheduled = [...page.timers.entries()].find(([, timer]) => timer.ms < 10_000);
@@ -973,6 +997,7 @@ test('manual confirmation checks the current order once and automatic polling st
   assert.equal(transport.calls.length, 2, 'the visible timer does not request order status');
   page.confirm();
   page.confirm();
+  assert.equal(page.get('kg-payment-step-payment').getAttribute('aria-current'), 'step');
   assert.equal(firstSignal.aborted, true);
   assert.equal(page.get('kg-payment-production-confirm').disabled, true);
   assert.equal(page.get('kg-payment-production-confirm').textContent, '正在确认付款');

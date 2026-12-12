@@ -1,4 +1,5 @@
 ---
+import { keyguardRelease } from '../lib/keyguard-release.mjs';
 ---
 <div id="kg-story">
 
@@ -303,7 +304,7 @@
 <div class="eng-node">
 <span class="eng-node-num">01 / INTERFACE</span>
 <h3 class="eng-node-title">克制清晰的用户界面</h3>
-<p class="eng-node-desc">聚焦核心开关、消抖时间调节与状态反馈，避免冗余选项干扰日常使用。</p>
+<p class="eng-node-desc">聚焦核心开关、过滤强度调节与状态反馈，避免冗余选项干扰日常使用。</p>
 </div>
 <div class="eng-node">
 <span class="eng-node-num">02 / FAIL-SAFE</span>
@@ -349,7 +350,7 @@
 <h3 class="outcome-product-name">KeyGuard</h3>
 <p class="outcome-slogan">让每一次键盘输入，都准确可靠。</p>
 </div>
-<span class="outcome-version-badge">计划正式版本 · v1.0.0</span>
+<span class="outcome-version-badge">正式版 · {keyguardRelease.version}</span>
 </div>
 <div class="specs-grid">
 <div class="spec-item">

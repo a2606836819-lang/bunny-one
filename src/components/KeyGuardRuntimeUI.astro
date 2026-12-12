@@ -1,3 +1,6 @@
+---
+import { keyguardRelease } from '../lib/keyguard-release.mjs';
+---
 <div id="kg-runtime">
 <div class="app-container">
 <!-- 头部 -->
@@ -44,7 +47,7 @@
 <!-- 数据区域 -->
 <div class="stats-container">
 <div class="stat-box">
-<span class="stat-label">当前消抖时间</span>
+<span class="stat-label">当前过滤强度</span>
 <div class="stat-value">10 <span class="stat-unit">ms</span></div>
 </div>
 <div class="stat-box">
@@ -70,7 +73,7 @@
             </button>
 </div>
 <!-- 底部提示 -->
-<p class="footer-note">KeyGuard v1.0.0 · 界面预览</p>
+<p class="footer-note">KeyGuard {keyguardRelease.version} · 界面预览</p>
 </main>
 </div>
 </div><style>#kg-runtime /* 基础重置 */

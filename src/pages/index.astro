@@ -1,4 +1,5 @@
 ---
+import { keyguardRelease } from '../lib/keyguard-release.mjs';
 import '../styles/global.css';
 import KeyGuardStory from '../components/KeyGuardStory.astro';
 import KeyGuardProduct from '../components/KeyGuardProduct.astro';
@@ -228,7 +229,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
             <button type="button" class="drawer-handle" aria-label="重新展开项目目录" onclick="expandProjectDirectory()"><span></span></button>
             <div class="projects-inner">
                 <div class="project-title">项目库 <span>PROJECTS</span></div>
-                <button type="button" class="sub-item active" data-project-id="keyguard" aria-pressed="true" onclick="selectProjectFromDrawer('keyguard',this)"><span class="sub-date">Windows 桌面软件</span><span class="sub-title">KeyGuard</span><span class="sub-info">键盘重复输入过滤工具</span></button>
+                <button type="button" class="sub-item active" data-project-id="keyguard" aria-pressed="true" onclick="selectProjectFromDrawer('keyguard',this)"><span class="sub-date">Windows 桌面软件</span><span class="sub-title">KeyGuard</span><span class="sub-info">键盘重复输入过滤工具 · {keyguardRelease.version}</span></button>
                 <button type="button" class="sub-item" data-project-id="northstar" onclick="selectProjectFromDrawer('northstar', this)"><span class="sub-date">个人独立项目</span><span class="sub-title">北辰实验室</span><span class="sub-info">个人技术作品集与实验平台</span></button>
                 <button type="button" class="sub-item" data-project-id="calculator" onclick="selectProjectFromDrawer('calculator', this)"><span class="sub-date">个人独立项目</span><span class="sub-title">参数计算器</span><span class="sub-info">网页工具与微信小程序</span></button>
 
@@ -278,7 +279,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
                         <div class="home-feature-copy">
                             <div class="home-feature-number"><strong>01</strong><span>/ 03</span></div>
                             <div class="home-feature-label">WINDOWS DESKTOP SOFTWARE</div>
-                            <h3>KeyGuard</h3><div class="home-feature-name">键盘重复输入过滤工具</div>
+                            <h3>KeyGuard</h3><div class="home-feature-name">键盘重复输入过滤工具 · {keyguardRelease.version}</div>
                             <p>一个已完成开发的 Windows 桌面软件项目，通过低延迟键盘事件过滤，减少异常重复输入；本地记录诊断日志，并提供紧急停止机制。</p>
                             <div class="home-feature-stack-label">技术实现</div>
                             <div class="home-stack-tags"><span>Python</span><span>CustomTkinter</span><span>Windows Hook</span><span>Ed25519</span></div>

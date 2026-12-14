@@ -246,7 +246,7 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
         <section id="section-home" class="spa-section home-page animate-fadeIn home-motion-pending">
         <button id="version-history-trigger" type="button" onclick="openVersionHistory()" aria-haspopup="dialog" aria-controls="version-history-modal" class="version-trigger shimmer-pill absolute top-6 right-6 md:top-10 md:right-12 inline-flex items-center gap-2 rounded-full border border-lab-border bg-white/80 px-3.5 py-2 text-[11px] font-mono tracking-wide text-lab-muted shadow-sm backdrop-blur-sm">
             <span class="version-indicator" aria-hidden="true"></span>
-            <span>v1.0.13</span>
+            <span>v1.0.14</span>
             <span class="version-trigger-label">更新记录 <i class="fa-solid fa-arrow-up-right-from-square ml-1 text-[9px]"></i></span>
         </button>
             <div class="home-hero">
@@ -417,8 +417,8 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
                             <p class="mt-7 text-xl md:text-2xl font-medium leading-snug text-lab-text">从一个手机工具的想法，到网页和微信小程序都能使用的产品。</p>
                             <p class="mt-4 max-w-3xl text-sm md:text-base text-lab-muted leading-relaxed">一个面向日常使用的轻量参数计算工具。项目从网页原型起步，逐步完成计算交互、移动端适配和微信小程序审核，网页版与小程序版现已上线。</p>
                             <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <a href="/projects/parametric-calculator.html?v=2.0" target="_blank" rel="noopener noreferrer" class="rounded-2xl border border-lab-border bg-lab-bg p-5 transition-colors hover:border-lab-navy/30 hover:bg-white">
-                                    <span class="text-[10px] font-mono tracking-widest text-lab-subtle uppercase">WEB VERSION</span><h3 class="mt-2 text-base font-semibold text-lab-text">网页版 Pro 2.0</h3><p class="mt-2 text-sm text-lab-muted leading-relaxed">支持 C 值、投标限价和报价得分计算，可复制结果，分类历史记录保存在本机浏览器。计算结果仅供参考。</p><span class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-lab-navy">立即在线体验 ↗</span>
+                                <a href="/projects/parametric-calculator.html?v=2.1" target="_blank" rel="noopener noreferrer" class="rounded-2xl border border-lab-border bg-lab-bg p-5 transition-colors hover:border-lab-navy/30 hover:bg-white">
+                                    <span class="text-[10px] font-mono tracking-widest text-lab-subtle uppercase">WEB VERSION</span><h3 class="mt-2 text-base font-semibold text-lab-text">网页版 Pro 2.1</h3><p class="mt-2 text-sm text-lab-muted leading-relaxed">选择系数组合计算 C 值，测算投标限价，或输入投标报价和 C 值基准价查看得分及偏离率。计算结果仅供参考。</p><span class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-lab-navy">立即在线体验 ↗</span>
                                 </a>
                                 <a href="#calculator-wechat" class="rounded-2xl border border-lab-border bg-lab-bg p-5 transition-colors hover:border-lab-navy/30 hover:bg-white">
                                     <span class="text-[10px] font-mono tracking-widest text-lab-subtle uppercase">WECHAT MINI PROGRAM</span><h3 class="mt-2 text-base font-semibold text-lab-text">小程序版 WeChat</h3><p class="mt-2 text-sm text-lab-muted leading-relaxed">无需安装独立应用，打开微信即可使用。</p><span class="mt-4 inline-flex items-center gap-2 text-sm font-medium text-lab-navy">微信扫一扫，立即体验 ↓</span>
@@ -688,7 +688,16 @@ import KeyGuardProduct from '../components/KeyGuardProduct.astro';
             </div>
             <ol class="version-list mt-6">
                 <li class="version-entry is-current">
-                    <div class="version-entry-head"><span class="version-number">v1.0.13</span><span class="version-date">2026.12.14 · 当前版本</span></div>
+                    <div class="version-entry-head"><span class="version-number">v1.0.14</span><span class="version-date">2026.12.14 · 当前版本</span></div>
+                    <h3>网页版参数计算器升级至 Pro 2.1</h3>
+                    <ul>
+                        <li>C 值计算可直接选择 α / β 组合和 K 值，减少手动输入。</li>
+                        <li>报价得分只需投标报价和 C 值基准价，支持粘贴带千位分隔符的金额。</li>
+                        <li>偏离率显示六位小数，得分保留两位小数。原有分类历史记录继续保留。</li>
+                    </ul>
+                </li>
+                <li class="version-entry">
+                    <div class="version-entry-head"><span class="version-number">v1.0.13</span><span class="version-date">2026.12.14</span></div>
                     <h3>网页版参数计算器升级至 Pro 2.0</h3>
                     <ul>
                         <li>在 C 值计算基础上，新增最高、最低投标限价和报价得分计算。填写复核报价后，可查看偏差率和扣分明细。</li>

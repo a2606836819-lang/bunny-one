@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f172a">
-<title>参数计算器 Pro 2.0</title>
+<title>参数计算器 Pro 2.1</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root {
@@ -47,13 +47,13 @@
     font-size: 13px; color: var(--text-sub); margin-bottom: 6px; font-weight: 500;
     padding-left: 4px;
   }
-  .input-group input {
+  .input-group input, .input-group select {
     padding: 14px; font-size: 16px; font-family: "SF Mono", Consolas, monospace;
     border: 2px solid transparent; border-radius: 12px;
     background: var(--input-bg); color: var(--text-main);
     outline: none; transition: all 0.3s ease;
   }
-  .input-group input:focus {
+  .input-group input:focus, .input-group select:focus {
     border-color: var(--primary); background: #1e293b;
     box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
   }
@@ -130,7 +130,9 @@
   .tab[aria-selected="true"] { color:#fff; background:var(--primary-gradient); box-shadow:0 3px 10px rgba(59,130,246,.2); }
   .panel[hidden] { display:none; }
   .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .input-group input { width:100%; min-width:0; }
+  .input-group input, .input-group select { width:100%; min-width:0; }
+  .input-group select { color-scheme:dark; cursor:pointer; height:52px; padding:10px; }
+  .input-group select:invalid { color:var(--text-sub); }
   .section-heading { font-size:18px; letter-spacing:.3px; margin:0 0 12px; }
   .formula { border-radius:10px; line-height:1.6; margin-bottom:18px; display:block; overflow-wrap:anywhere; }
   .formula > div + div { margin-top:4px; }
@@ -165,7 +167,7 @@
 </head>
 <body>
 <main class="app-container">
-  <header class="header"><h1>参数计算器 <span style="color:#93c5fd;font-size:13px;vertical-align:middle">PRO 2.0</span></h1><div class="subtitle">C 值 · 投标限价 · 报价得分</div>
+  <header class="header"><h1>参数计算器 <span style="color:#93c5fd;font-size:13px;vertical-align:middle">PRO 2.1</span></h1><div class="subtitle">C 值 · 投标限价 · 报价得分</div>
     <p class="reference-note"><strong>计算结果仅供参考。</strong>请按项目招标文件核对参数和评标规则。</p>
   </header>
   <nav class="tabs" role="tablist" aria-label="计算功能">
@@ -180,12 +182,21 @@
       <div class="grid">
         <div class="input-group"><label for="A">A =</label><input type="number" inputmode="decimal" step="any" id="A" placeholder="0.00"></div>
         <div class="input-group"><label for="G">G =</label><input type="number" inputmode="decimal" step="any" id="G" placeholder="0.00"></div>
-        <div class="input-group"><label for="B">B =</label><input type="number" inputmode="decimal" step="any" id="B" placeholder="0.00"></div>
-        <div class="input-group"><label for="alpha">α =</label><input type="number" inputmode="decimal" step="any" id="alpha" placeholder="0.00"></div>
-        <div class="input-group"><label for="beta">β =</label><input type="number" inputmode="decimal" step="any" id="beta" placeholder="0.00"></div>
-        <div class="input-group"><label for="K">K =</label><input type="number" inputmode="decimal" step="any" id="K" placeholder="0.00"></div>
+        <div class="input-group full"><label for="B">B =</label><input type="number" inputmode="decimal" step="any" id="B" placeholder="0.00"></div>
+        <div class="input-group"><label for="alpha">α / β 组合</label><select id="alpha" required>
+          <option value="" disabled selected>请选择</option>
+          <option value="0.5">0.5 / 0.5</option>
+          <option value="0.6">0.6 / 0.4</option>
+          <option value="0.7">0.7 / 0.3</option>
+          <option value="0.8">0.8 / 0.2</option>
+          <option value="0.9">0.9 / 0.1</option>
+        </select></div>
+        <div class="input-group"><label for="K">K 值</label><select id="K" required>
+          <option value="" disabled selected>请选择</option>
+          <option value="0.98">0.98</option><option value="0.975">0.975</option><option value="0.97">0.97</option><option value="0.965">0.965</option><option value="0.96">0.96</option>
+        </select></div>
       </div>
-      <p class="helper">系数请输入小数（例如 95% 输入 0.95）；空白参数按 0 计算。</p>
+      <p class="helper">α + β = 1，选择 α / β 组合即可；K 值请选择固定选项。A、B、G 空白按 0 计算。</p>
       <button class="btn-calc" type="submit">开始计算</button><div class="error" id="error-c" role="alert"></div>
     </form>
     <div class="result-box" id="result-c" aria-live="polite"></div>
@@ -208,18 +219,16 @@
       <h2 class="section-heading">投标报价得分</h2>
       <div class="formula">基准 80 分 · 高 0.1% 扣 3 分 · 低 0.1% 扣 1 分</div>
       <div class="grid">
-        <div class="input-group full"><label for="evaluation">评标价（基准价）</label><input type="number" inputmode="decimal" step="any" id="evaluation" placeholder="请输入评标价"></div>
-        <div class="input-group full"><label for="bid">开标时公布的投标报价</label><input type="number" inputmode="decimal" step="any" id="bid" placeholder="请输入投标报价"></div>
-        <div class="input-group full"><label for="review">评标委员会复核报价（选填）</label><input type="number" inputmode="decimal" step="any" id="review" placeholder="没有复核差异可留空"></div>
+        <div class="input-group full"><label for="bid">投标报价</label><input type="text" inputmode="decimal" id="bid" placeholder="请输入投标报价" autocomplete="off"></div>
+        <div class="input-group full"><label for="evaluation">C 值基准价</label><input type="text" inputmode="decimal" id="evaluation" placeholder="请输入 C 值基准价" autocomplete="off"></div>
       </div>
-      <p class="helper">金额必须使用同一单位。未填写复核报价时，仅计算原报价得分。</p>
+      <p class="helper">金额必须使用同一单位，支持带千位分隔符的金额（如 65,560,320.18）。</p>
       <button class="btn-calc" type="submit">计算报价得分</button><div class="error" id="error-score" role="alert"></div>
     </form>
     <div class="result-box" id="result-score" aria-live="polite"></div>
     <div class="card"><details><summary>查看得分规则及计算口径</summary>
-      <p>报价偏差率 = (报价 ÷ 评标价 − 1) × 100%。等于评标价时得 80 分；高于评标价，按每高 0.1% 扣 3 分；低于评标价，按每低 0.1% 扣 1 分。采用直线内插，最低 0 分。</p>
-      <p>复核误差率 = |复核报价 − 原投标报价| ÷ 原投标报价 × 100%。每误差 1% 扣 3 分，采用直线内插。</p>
-      <p>本工具的复核计算口径：分别计算原报价基础得分和复核报价基础得分，取较低值，再独立扣除复核误差扣分，最终不低于 0 分。各得分和误差扣分均四舍五入至两位小数；偏差率显示不参与中间舍入。具体项目以招标文件及评标委员会认定为准。</p>
+      <p>偏离率 = (投标报价 ÷ C 值基准价 − 1) × 100%。等于 C 值基准价时得 80 分；每高 0.1% 扣 3 分；每低 0.1% 扣 1 分。采用直线内插，最低 0 分。</p>
+      <p>得分四舍五入至小数点后两位，偏离率显示六位小数（实际计算不提前舍入）。</p>
     </details></div>
   </section>
   <section class="card">
@@ -227,7 +236,7 @@
     <div class="history-list" id="historyList"></div>
     <p class="helper" id="storageNotice" hidden>当前浏览器无法保存历史记录，关闭此页后记录可能丢失。</p>
   </section>
-  <footer>PARAMETER CALCULATOR / 2.0 · 本地计算</footer>
+  <footer>PARAMETER CALCULATOR / 2.1 · 本地计算</footer>
 </main>
 <script>
 "use strict";
@@ -265,21 +274,11 @@ function calcLimits(a,g){
   return {low:add(mul(base,R(90n,100n)),g),high:add(mul(base,R(98n,100n)),g)};
 }
 function quoteScore(evalPrice,quote){
-  if(evalPrice.n<=0n||quote.n<=0n)throw Error('评标价和报价必须大于 0');
+  if(evalPrice.n<=0n||quote.n<=0n)throw Error('投标报价和 C 值基准价必须大于 0');
   const delta=sub(div(quote,evalPrice),R(1n));
   const deduction=mul(abs(delta),R(delta.n>0n?3000n:1000n));
   const raw=max0(sub(R(80n),deduction));
   return {delta,deduction,score:roundScaled(raw)};
-}
-function calcScore(evalPrice,bid,review=null){
-  const original=quoteScore(evalPrice,bid);
-  if(review===null)return {original,final:original.score};
-  const checked=quoteScore(evalPrice,review);
-  const errorRate=div(abs(sub(review,bid)),bid);
-  const errorPenalty=roundScaled(mul(errorRate,R(300n)));
-  const base=original.score<checked.score?original.score:checked.score;
-  const total=base-errorPenalty;
-  return {original,checked,errorRate,errorPenalty,base,final:total<0n?0n:total};
 }
 const $=id=>document.getElementById(id);
 const modes=['c','limit','score'], labels={c:'C 值计算',limit:'限价计算',score:'报价得分'};
@@ -360,15 +359,16 @@ function mainResult(root,title,value,copy=value){
   const m=el('div','main-result');m.append(el('div','result-title',title),el('div','result-value',value),buttonCopy(copy));root.append(m);
 }
 function detailRow(root,label,value,penalty=false){const row=el('div','detail-row'+(penalty?' penalty':''));row.append(el('span','',label),el('span','',value));root.append(row);}
-function pct(a,signed=false){
-  const v=mul(a,R(100n));let s=fmt(v,6).replace(/0+$/,'').replace(/\.$/,'');
-  if(s==='-0')s='0';return (signed&&v.n>0n&&s!=='0'?'+':'')+s+'%';
+function pct(a){
+  return fmt(mul(a,R(100n)),6)+'%';
 }
 function renderC(){
-  const keys=['A','G','B','alpha','beta','K'], v={};
-  for(const key of keys)v[key]=read(key,key,true);
+  const v={A:read('A','A',true),G:read('G','G',true),B:read('B','B',true)};
+  if(!['0.5','0.6','0.7','0.8','0.9'].includes($('alpha').value))throw Error('请选择 α / β 组合');
+  if(!['0.98','0.975','0.97','0.965','0.96'].includes($('K').value))throw Error('请选择 K 值');
+  v.alpha=decimal($('alpha').value);v.beta=sub(R(1n),v.alpha);v.K=decimal($('K').value);
   const result=fmt(calcC(v)), root=show('c');mainResult(root,'计算结果 C',result);reveal(root);
-  record('c','C = '+result,result,keys.map(k=>({alpha:'α',beta:'β'}[k]||k)+'='+($(k).value||'0')).join(' · '));
+  record('c','C = '+result,result,'A='+($('A').value||'0')+' · G='+($('G').value||'0')+' · B='+($('B').value||'0')+' · α='+$('alpha').value+' · β='+fmt(v.beta,1)+' · K='+$('K').value);
 }
 function renderLimits(){
   const a=read('limitA','A'),g=read('limitG','G'),result=calcLimits(a,g),low=fmt(result.low),high=fmt(result.high),root=show('limit');
@@ -379,23 +379,21 @@ function renderLimits(){
   root.append(pair);reveal(root);
   record('limit','最低 '+low+'\n最高 '+high,'最低限价：'+low+'\n最高限价：'+high,'A='+$('limitA').value+' · G='+$('limitG').value);
 }
+function readAmount(id,label){
+  const raw=$(id).value.trim();
+  if(!raw)throw Error('请输入'+label);
+  // 支持参考表中标准的千位分隔符；拒绝错误分组，防止误读金额。
+  if(raw.includes(',')&&!/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(raw))throw Error(label+'：千位分隔符格式不正确');
+  try{return decimal(raw.replace(/,/g,''));}catch(e){throw Error(label+'：'+e.message);}
+}
 function renderScore(){
-  const evaluation=read('evaluation','评标价'),bid=read('bid','投标报价'),review=read('review','复核报价',false,true);
-  const r=calcScore(evaluation,bid,review),final=fixedScaled(r.final),root=show('score');
-  mainResult(root,'最终报价得分',final+' 分',final);
+  const bid=readAmount('bid','投标报价'),evaluation=readAmount('evaluation','C 值基准价');
+  const r=quoteScore(evaluation,bid),final=fixedScaled(r.score),root=show('score');
+  mainResult(root,'报价得分',final+' 分',final);
   const detail=el('div','detail');
-  detailRow(detail,'原报价偏差率',pct(r.original.delta,true));
-  detailRow(detail,'原报价基础得分',fixedScaled(r.original.score)+' 分');
-  if(r.checked){
-    detailRow(detail,'复核报价偏差率',pct(r.checked.delta,true));
-    detailRow(detail,'复核报价基础得分',fixedScaled(r.checked.score)+' 分');
-    detailRow(detail,'两者较低基础得分',fixedScaled(r.base)+' 分');
-    detailRow(detail,'复核误差率',pct(r.errorRate));
-    detailRow(detail,'复核误差扣分','−'+fixedScaled(r.errorPenalty)+' 分',true);
-    detailRow(detail,'最终得分',final+' 分');
-  }
+  detailRow(detail,'偏离率',pct(r.delta));
   root.append(detail);reveal(root);
-  record('score','报价得分 '+final+' 分',final,'评标价='+$('evaluation').value+' · 报价='+$('bid').value+(review!==null?' · 复核='+$('review').value:''));
+  record('score','报价得分 '+final+' 分',final,'投标报价='+$('bid').value+' · C 值基准价='+$('evaluation').value+' · 偏离率='+pct(r.delta));
 }
 const actions={c:renderC,limit:renderLimits,score:renderScore};
 for(const m of modes){
@@ -405,6 +403,7 @@ for(const m of modes){
   });
   $('form-'+m).addEventListener('input',()=>{$('result-'+m).classList.remove('show');$('error-'+m).textContent='';});
 }
+for(const id of ['alpha','K'])$(id).addEventListener('change',()=>{$('result-c').classList.remove('show');$('error-c').textContent='';});
 function switchMode(mode,focus=false){
   activeMode=mode;for(const m of modes){
     const selected=m===mode;

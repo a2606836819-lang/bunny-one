@@ -63,8 +63,11 @@ test('required public images and site icons exist', () => {
 
 test('calculator exposes accessible labels and does not disable browser zoom', () => {
   const html = read('public/projects/parametric-calculator.html');
+  assert.ok(read('dist/index.html').includes('/projects/parametric-calculator.html?v=2.1'));
+  assert.ok(html.includes('<label for="alpha">α / β 组合</label>'));
+  assert.doesNotMatch(html, /id="review"/);
   assert.match(html, /<meta name="viewport" content="width=device-width, initial-scale=1\.0">/);
-  for (const id of ['A', 'G', 'B', 'alpha', 'beta', 'K']) {
+  for (const id of ['A', 'G', 'B', 'alpha', 'K', 'limitA', 'limitG', 'bid', 'evaluation']) {
     assert.match(html, new RegExp(`<label for="${id}">`), `label missing for ${id}`);
   }
 });

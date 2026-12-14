@@ -11,88 +11,105 @@ const inlineScripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script
 assert.ok(inlineScripts.length, 'calculator inline script is missing');
 const calculatorScript = inlineScripts.at(-1)[1];
 
-function createCalculator({ initialHistory = null, failGet = false, failSet = false, failRemove = false } = {}) {
-  const ids = ['A', 'G', 'B', 'alpha', 'beta', 'K', 'resultValue', 'resultBox', 'historyList', 'calcBtn', 'clearBtn'];
-  const elements = new Map(ids.map((id) => [id, {
-    id,
-    value: '',
-    textContent: '',
-    innerHTML: '',
-    listeners: {},
-    classList: {
+const storageKey = 'parameter_calculator_pro_v3';
+
+function createCalculator({ initialHistory, failGet, failSet, store = new Map() } = {}) {
+  if (initialHistory) store.set('calc_history_pro', initialHistory);
+  const element = (tag) => ({
+    tag, value: '', validity: {}, children: [], listeners: {}, classList: {
       values: new Set(),
-      add(value) { this.values.add(value); },
-      remove(value) { this.values.delete(value); },
-      contains(value) { return this.values.has(value); },
+      add(name) { this.values.add(name); },
+      remove(name) { this.values.delete(name); },
+      contains(name) { return this.values.has(name); },
     },
-    addEventListener(type, callback) { this.listeners[type] = callback; },
-  }]));
-  const store = new Map(initialHistory === null ? [] : [['calc_history_pro', initialHistory]]);
+    set textContent(value) { this.children = [String(value)]; },
+    get textContent() { return this.children.map(child => typeof child === 'string' ? child : child.textContent).join(''); },
+    set innerHTML(value) { throw Error('Unexpected HTML injection: ' + value); },
+    setAttribute(name, value) { this[name] = value; },
+    append(...items) { this.children.push(...items); },
+    replaceChildren() { this.children = []; },
+    addEventListener(type, listener) { this.listeners[type] = listener; },
+  });
+  const elements = new Map([...html.matchAll(/<(\w+)\b[^>]*\sid="([^"]+)"/g)].map(([, tag, id]) => [id, element(tag)]));
+  const get = id => elements.get(id);
   const localStorage = {
-    getItem(key) { if (failGet) throw new Error('storage blocked'); return store.get(key) ?? null; },
-    setItem(key, value) { if (failSet) throw new Error('storage full'); store.set(key, value); },
-    removeItem(key) { if (failRemove) throw new Error('storage blocked'); store.delete(key); },
+    getItem(key) {
+      if (failGet) throw Error('storage blocked');
+      return store.get(key) ?? null;
+    },
+    setItem(key, value) {
+      if (failSet) throw Error('storage full');
+      store.set(key, value);
+    },
   };
-  const document = { getElementById(id) { return elements.get(id) ?? null; } };
+  const document = { getElementById: get, createElement: element };
   vm.runInNewContext(calculatorScript, { document, localStorage, Date, confirm: () => true });
-  return { elements, store };
+  function submit(mode, input = {}) {
+    get('tab-' + mode).listeners.click();
+    for (const [key, value] of Object.entries(input)) get(key).value = value;
+    get('form-' + mode).listeners.submit({ preventDefault() {} });
+    return get('result-' + mode);
+  }
+  return { get, store, submit };
 }
 
-test('calculator evaluates the formula and writes a local history entry', () => {
-  const { elements, store } = createCalculator();
-  elements.get('A').value = '2';
-  elements.get('G').value = '3';
-  elements.get('B').value = '4';
-  elements.get('alpha').value = '5';
-  elements.get('beta').value = '6';
-  elements.get('K').value = '2';
-  elements.get('calcBtn').listeners.click();
-
-  assert.equal(elements.get('resultValue').textContent, '65');
-  assert.match(store.get('calc_history_pro'), /"C":"65"/);
-  assert.match(elements.get('historyList').innerHTML, /C = 65/);
+test('C formula, reference notice and local history survive a reload', () => {
+  const { submit, store, get } = createCalculator();
+  const result = submit('c', { A: '2', G: '3', B: '4', alpha: '5', beta: '6', K: '2' });
+  assert.equal(result.children[0].children[1].textContent, '65.00');
+  assert.match(result.textContent, /计算结果仅供参考/);
+  assert.equal(JSON.parse(store.get(storageKey)).c[0].value, 'C = 65.00');
+  assert.match(get('historyList').textContent, /C = 65\.00/);
+  assert.match(createCalculator({ store }).get('historyList').textContent, /C = 65\.00/);
 });
 
-test('numeric overflow is displayed as an error without throwing', () => {
-  const { elements } = createCalculator();
-  elements.get('A').value = '1e309';
-  elements.get('alpha').value = '2';
-  elements.get('K').value = '1';
-  assert.doesNotThrow(() => elements.get('calcBtn').listeners.click());
-  assert.equal(elements.get('resultValue').textContent, '错误');
+test('overflow shows an error and hides stale results', () => {
+  const { submit, get } = createCalculator();
+  submit('c');
+  const result = submit('c', { A: '1e309', alpha: '2', K: '1' });
+  assert.match(get('error-c').textContent, /超出支持范围/);
+  assert.equal(result.classList.contains('show'), false);
 });
 
-test('malformed history is ignored and hostile stored text is escaped', () => {
+test('malformed history is ignored and hostile legacy data stays plain text', () => {
   const malformed = createCalculator({ initialHistory: '{not json' });
-  assert.match(malformed.elements.get('historyList').innerHTML, /暂无计算记录/);
-
+  assert.match(malformed.get('historyList').textContent, /暂无计算记录/);
   const hostile = createCalculator({
     initialHistory: JSON.stringify([{ C: '<img src=x onerror=1>', time: '<script>bad()</script>' }]),
   });
-  const rendered = hostile.elements.get('historyList').innerHTML;
-  assert.match(rendered, /&lt;img/);
-  assert.match(rendered, /&lt;script&gt;/);
-  assert.doesNotMatch(rendered, /<img|<script>/);
+  const info = hostile.get('historyList').children[0].children[0];
+  assert.deepEqual(info.children[0].children, ['C = <img src=x onerror=1>']);
+  assert.deepEqual(info.children[1].children, ['<script>bad()</script>']);
 });
 
 test('storage read/write failures do not break visible calculation output', () => {
   const readFailure = createCalculator({ failGet: true });
-  assert.doesNotThrow(() => readFailure.elements.get('calcBtn').listeners.click());
-  assert.equal(readFailure.elements.get('resultValue').textContent, '0');
-
+  assert.equal(readFailure.submit('c').children[0].children[1].textContent, '0.00');
   const writeFailure = createCalculator({ failSet: true });
-  writeFailure.elements.get('A').value = '7';
-  writeFailure.elements.get('alpha').value = '1';
-  writeFailure.elements.get('K').value = '1';
-  assert.doesNotThrow(() => writeFailure.elements.get('calcBtn').listeners.click());
-  assert.equal(writeFailure.elements.get('resultValue').textContent, '7');
+  const result = writeFailure.submit('c', { A: '7', alpha: '1', K: '1' });
+  assert.equal(result.children[0].children[1].textContent, '7.00');
+  assert.equal(writeFailure.get('storageNotice').hidden, false);
 });
 
-test('storage removal failure does not break the clear-history flow', () => {
-  const { elements } = createCalculator({
-    initialHistory: JSON.stringify([{ C: '9', time: 'test' }]),
-    failRemove: true,
-  });
-  assert.doesNotThrow(() => elements.get('clearBtn').listeners.click());
-  assert.match(elements.get('historyList').innerHTML, /C = 9/);
+test('failed clear preserves the legacy entry and reports storage failure', () => {
+  const { get } = createCalculator({ initialHistory: JSON.stringify([{ C: '9', time: 'test' }]), failSet: true });
+  assert.doesNotThrow(() => get('clearBtn').listeners.click());
+  assert.match(get('historyList').textContent, /C = 9/);
+  assert.equal(get('storageNotice').hidden, false);
+});
+
+test('limits, quoted scores, review deductions and per-mode clear', () => {
+  const { get, submit, store } = createCalculator({ initialHistory: '[{"C":9,"time":"test"}]' });
+  const limits = submit('limit', { limitA: '100', limitG: '10' });
+  assert.match(limits.textContent, /最低限价91\.00.*最高限价98\.20.*计算结果仅供参考/);
+  submit('limit', { limitA: '8' });
+  assert.match(get('error-limit').textContent, /A ≥ G/);
+  assert.match(submit('score', { evaluation: '100', bid: '100.1' }).textContent, /最终报价得分77\.00 分.*计算结果仅供参考/);
+  assert.match(submit('score', { bid: '99.9' }).textContent, /最终报价得分79\.00 分/);
+  assert.match(submit('score', { bid: '100', review: '101' }).textContent, /最终报价得分47\.00 分/);
+  get('clearBtn').listeners.click();
+  const saved = JSON.parse(store.get(storageKey));
+  assert.deepEqual(saved.score, []);
+  assert.equal(saved.limit.length, 1);
+  assert.equal(saved.c[0].value, 'C = 9');
 });

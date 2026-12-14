@@ -69,15 +69,17 @@ test('calculator computes, handles invalid numbers, and persists isolated histor
   await page.locator('#beta').fill('6');
   await page.locator('#K').fill('2');
   await page.getByRole('button', { name: '开始计算' }).click();
-  await expect(page.locator('#resultValue')).toHaveText('65');
-  await expect(page.locator('#historyList')).toContainText('C = 65');
+  await expect(page.locator('#result-c .result-value')).toHaveText('65.00');
+  await expect(page.locator('#result-c .reference-note')).toContainText('计算结果仅供参考');
+  await expect(page.locator('#historyList')).toContainText('C = 65.00');
   await page.reload();
-  await expect(page.locator('#historyList')).toContainText('C = 65');
-  await page.locator('#A').fill('1e309');
+  await expect(page.locator('#historyList')).toContainText('C = 65.00');
+  await page.locator('#A').fill('1e101');
   await page.locator('#alpha').fill('2');
   await page.locator('#K').fill('1');
   await page.getByRole('button', { name: '开始计算' }).click();
-  await expect(page.locator('#resultValue')).toHaveText('错误');
+  await expect(page.locator('#error-c')).toContainText('超出支持范围');
+  await expect(page.locator('#result-c')).toBeHidden();
 });
 
 test('learning log matrix, timeline filter, and table of contents are interactive', async ({ page }) => {

@@ -5,21 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f172a">
-<title>Pro 参数计算器</title>
+<title>参数计算器 Pro 2.0</title>
 <style>
-  /* 全局字体与基础重置 */
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   :root {
-    --bg-color: #0f172a;        /* 深蓝黑背景 */
-    --card-bg: #1e293b;         /* 卡片背景 */
-    --input-bg: #334155;        /* 输入框背景 */
-    --text-main: #f8fafc;       /* 主文字 */
-    --text-sub: #94a3b8;        /* 辅助文字 */
-    --primary: #3b82f6;         /* 主色（蓝） */
-    --primary-gradient: linear-gradient(135deg, #3b82f6, #8b5cf6); /* 渐变蓝紫 */
-    --success: #10b981;         /* 成功/结果色 */
+    --bg-color: #0f172a;
+    --card-bg: #1e293b;
+    --input-bg: #334155;
+    --text-main: #f8fafc;
+    --text-sub: #94a3b8;
+    --primary: #3b82f6;
+    --primary-gradient: linear-gradient(135deg, #3b82f6, #8b5cf6);
+    --success: #10b981;
   }
-  
   body {
     margin: 0; padding: 20px 16px;
     background-color: var(--bg-color);
@@ -29,10 +27,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     min-height: 100vh;
   }
-  
   .app-container { max-width: 480px; margin: 0 auto; }
-  
-  /* 顶部标题区 */
   .header { text-align: center; margin-bottom: 24px; }
   .header h1 { font-size: 24px; margin: 0 0 8px; font-weight: 700; letter-spacing: 0.5px; }
   .formula {
@@ -41,16 +36,12 @@
     font-family: "SF Mono", Consolas, monospace; font-size: 13px; color: var(--text-sub);
     backdrop-filter: blur(10px);
   }
-  
-  /* 卡片通用样式 */
   .card {
     background: var(--card-bg); border-radius: 20px; padding: 20px;
     box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
     margin-bottom: 20px; border: 1px solid rgba(255, 255, 255, 0.05);
   }
-  
-  /* 输入网格 */
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .input-group { display: flex; flex-direction: column; }
   .input-group label {
     font-size: 13px; color: var(--text-sub); margin-bottom: 6px; font-weight: 500;
@@ -66,11 +57,8 @@
     border-color: var(--primary); background: #1e293b;
     box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.15);
   }
-  /* 隐藏数字输入框的上下箭头 */
   input[type=number]::-webkit-inner-spin-button, 
   input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-  
-  /* 计算按钮 */
   .btn-calc {
     width: 100%; padding: 16px; margin-top: 24px;
     background: var(--primary-gradient); color: #fff; 
@@ -81,7 +69,7 @@
   }
   .btn-calc:active { transform: scale(0.96); box-shadow: 0 2px 10px rgba(59, 130, 246, 0.6); }
   
-  /* 结果展示区 */
+  /* --- 结果区域样式升级 --- */
   .result-box {
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.1), rgba(16, 185, 129, 0.05));
     border: 1px solid rgba(16, 185, 129, 0.3);
@@ -89,14 +77,26 @@
     margin-bottom: 20px; display: none;
   }
   .result-box.show { display: block; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
-  .result-title { color: #34d399; font-size: 14px; margin-bottom: 8px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+  .result-title { color: #34d399; font-size: 14px; margin-bottom: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
   .result-value { 
     color: #fff; font-size: 42px; font-weight: 800; 
     font-family: "SF Mono", Consolas, monospace; word-break: break-all;
-    text-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+    text-shadow: 0 0 20px rgba(16, 185, 129, 0.4); margin-bottom: 16px;
   }
   
-  /* 历史记录区 */
+  /* 复制按钮 */
+  .btn-copy {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(255, 255, 255, 0.1); color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px;
+    padding: 10px 20px; font-size: 14px; cursor: pointer;
+    transition: all 0.3s ease;
+  }
+  .btn-copy:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.2); }
+  .btn-copy.copied {
+    background: rgba(16, 185, 129, 0.2); color: #34d399; border-color: rgba(16, 185, 129, 0.5);
+  }
+
   .history-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
   .history-header h2 { font-size: 16px; margin: 0; color: var(--text-main); font-weight: 600; }
   .btn-clear {
@@ -105,12 +105,9 @@
     transition: 0.2s;
   }
   .btn-clear:active { background: rgba(239, 68, 68, 0.2); }
-  
   .history-list { display: flex; flex-direction: column; gap: 10px; max-height: 300px; overflow-y: auto; padding-right: 4px; }
-  /* 美化滚动条 */
   .history-list::-webkit-scrollbar { width: 4px; }
   .history-list::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
-  
   .history-item {
     background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05);
     padding: 14px 16px; border-radius: 12px;
@@ -120,137 +117,319 @@
   .history-item .time { font-size: 12px; color: var(--text-sub); margin-top: 4px; }
   .history-item .val { font-weight: 600; color: #e2e8f0; font-family: "SF Mono", Consolas, monospace; font-size: 16px; }
   .empty-tip { text-align: center; color: var(--text-sub); font-size: 14px; padding: 20px 0; }
-  
-  /* 动画 */
   @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .app-container { max-width: 520px; }
+  .header { margin: 12px 0 20px; }
+  .header .subtitle { font-size: 13px; color: var(--text-sub); }
+  .reference-note { margin: 12px 0 0; color: #cbd5e1; font-size: 13px; line-height: 1.65; }
+  .reference-note strong { color: #bfdbfe; font-weight: 600; }
+  .tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap: 5px; background:var(--card-bg); padding:5px; border:1px solid rgba(255,255,255,.06); border-radius:14px; margin-bottom:18px; }
+  .tab { color:var(--text-sub); background:transparent; border:0; border-radius:10px; padding:12px 4px; font-size:14px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .tab[aria-selected="true"] { color:#fff; background:var(--primary-gradient); box-shadow:0 3px 10px rgba(59,130,246,.2); }
+  .panel[hidden] { display:none; }
+  .grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .input-group input { width:100%; min-width:0; }
+  .section-heading { font-size:18px; letter-spacing:.3px; margin:0 0 12px; }
+  .formula { border-radius:10px; line-height:1.6; margin-bottom:18px; display:block; overflow-wrap:anywhere; }
+  .formula > div + div { margin-top:4px; }
+  .full { grid-column:1 / -1; }
+  .helper { font-size:12px; color:var(--text-sub); line-height:1.65; margin:12px 0 0; }
+  .error { color:#fca5a5; margin-top:12px; font-size:13px; line-height:1.5; }
+  .error:empty { display:none; }
+  .result-box { text-align:left; }
+  .result-value { font-size:clamp(24px,7.5vw,38px); word-break:normal; overflow-wrap:anywhere; }
+  .result-box .main-result { text-align:center; }
+  .limit-pair { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .limit-cell { min-width:0; background:rgba(255,255,255,.035); border:1px solid rgba(255,255,255,.08); padding:12px; border-radius:12px; }
+  .limit-cell .result-value { font-size:clamp(18px,4.8vw,24px); margin:8px 0 12px; }
+  .limit-cell .btn-copy { width:100%; padding:8px; font-size:12px; }
+  .detail { margin:20px 0 0; padding-top:10px; border-top:1px solid rgba(255,255,255,.12); }
+  .detail-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; padding:9px 0; font-size:13px; color:#cbd5e1; border-bottom:1px solid rgba(255,255,255,.06); }
+  .detail-row span:last-child { text-align:right; font-family:Consolas,monospace; color:#f8fafc; overflow-wrap:anywhere; }
+  .detail-row.penalty span:last-child {color:#fda4af;}
+  .history-item { gap:8px; align-items:flex-start; }
+  .history-item > div { min-width:0; }
+  .history-item .val { overflow-wrap:anywhere; white-space:pre-line; line-height:1.6; font-size:14px; }
+  .history-item .time { overflow-wrap:anywhere; line-height:1.5; }
+  .history-item .btn-copy { padding:6px 10px; font-size:12px; flex-shrink:0; }
+  details { color:var(--text-sub); font-size:13px; line-height:1.8; }
+  summary { cursor:pointer; color:#e2e8f0; font-weight:600; }
+  details p { margin:10px 0 0; }
+  footer { text-align:center; color:var(--text-sub); font-size:11px; margin:8px 0 20px; letter-spacing:.5px; }
+  button:focus-visible, summary:focus-visible { outline:2px solid #93c5fd; outline-offset:3px; }
+  @media(max-width:360px){ body {padding:14px 10px;} .card,.result-box {padding:16px;} .grid{gap:10px;} .tab{font-size:12px;} .limit-pair{grid-template-columns:1fr;} }
+  @media(prefers-reduced-motion:reduce){* {animation:none!important;transition:none!important;}}
 </style>
 </head>
 <body>
-
-<div class="app-container">
-  <div class="header">
-    <h1>参数计算器</h1>
-    <div class="formula">C = (A×α + B×β - G) × K + G</div>
-  </div>
-
-  <div class="card">
-    <div class="grid">
-      <div class="input-group"><label for="A">A =</label><input type="number" inputmode="decimal" step="any" id="A" placeholder="0.00"></div>
-      <div class="input-group"><label for="G">G =</label><input type="number" inputmode="decimal" step="any" id="G" placeholder="0.00"></div>
-      <div class="input-group"><label for="B">B =</label><input type="number" inputmode="decimal" step="any" id="B" placeholder="0.00"></div>
-      <div class="input-group"><label for="alpha">α =</label><input type="number" inputmode="decimal" step="any" id="alpha" placeholder="0.00"></div>
-      <div class="input-group"><label for="beta">β =</label><input type="number" inputmode="decimal" step="any" id="beta" placeholder="0.00"></div>
-      <div class="input-group"><label for="K">K =</label><input type="number" inputmode="decimal" step="any" id="K" placeholder="0.00"></div>
-    </div>
-    <button class="btn-calc" id="calcBtn">开始计算</button>
-  </div>
-
-  <div class="result-box" id="resultBox">
-    <div class="result-title">计算结果 C</div>
-    <div class="result-value" id="resultValue">0</div>
-  </div>
-
-  <div class="card">
-    <div class="history-header">
-      <h2>历史记录</h2>
-      <button class="btn-clear" id="clearBtn">清空记录</button>
-    </div>
-    <div class="history-list" id="historyList">
-      <div class="empty-tip">暂无计算记录</div>
-    </div>
-  </div>
-</div>
-
-<script>
-  const ids = ['A', 'G', 'B', 'alpha', 'beta', 'K'];
-  const STORAGE_KEY = 'calc_history_pro';
-
-  // 数字格式化
-  function fmt(n) {
-    if (!isFinite(n)) return '错误';
-    // 保留最多 8 位小数，去除末尾多余的 0
-    return parseFloat(n.toFixed(8)).toString();
-  }
-
-  // 获取本地记录
-  function getHistory() {
-    try {
-      const entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-      return Array.isArray(entries)
-        ? entries.filter(item => item && (typeof item.C === 'string' || typeof item.C === 'number') && typeof item.time === 'string').slice(0, 20)
-        : [];
-    }
-    catch { return []; }
-  }
-
-  // 历史数据来自本地存储，仍按文本转义，避免被篡改的记录注入 HTML。
-  function escapeHtml(value) {
-    return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  }
-
-  // 渲染列表
-  function renderHistory() {
-    const list = getHistory();
-    const listEl = document.getElementById('historyList');
-    if (list.length === 0) {
-      listEl.innerHTML = '<div class="empty-tip">暂无计算记录</div>';
-      return;
-    }
-    listEl.innerHTML = list.map(item => `
-      <div class="history-item">
-        <div>
-          <div class="val">C = ${escapeHtml(item.C)}</div>
-          <div class="time">${escapeHtml(item.time)}</div>
-        </div>
+<main class="app-container">
+  <header class="header"><h1>参数计算器 <span style="color:#93c5fd;font-size:13px;vertical-align:middle">PRO 2.0</span></h1><div class="subtitle">C 值 · 投标限价 · 报价得分</div>
+    <p class="reference-note"><strong>计算结果仅供参考。</strong>请按项目招标文件核对参数和评标规则。</p>
+  </header>
+  <nav class="tabs" role="tablist" aria-label="计算功能">
+    <button class="tab" id="tab-c" role="tab" aria-controls="panel-c" aria-selected="true" data-mode="c">C 值计算</button>
+    <button class="tab" id="tab-limit" role="tab" aria-controls="panel-limit" aria-selected="false" tabindex="-1" data-mode="limit">限价计算</button>
+    <button class="tab" id="tab-score" role="tab" aria-controls="panel-score" aria-selected="false" tabindex="-1" data-mode="score">报价得分</button>
+  </nav>
+  <section class="panel" id="panel-c" role="tabpanel" aria-labelledby="tab-c">
+    <form class="card" id="form-c" novalidate>
+      <h2 class="section-heading">C 值计算</h2>
+      <div class="formula">C = (A × α + B × β − G) × K + G</div>
+      <div class="grid">
+        <div class="input-group"><label for="A">A =</label><input type="number" inputmode="decimal" step="any" id="A" placeholder="0.00"></div>
+        <div class="input-group"><label for="G">G =</label><input type="number" inputmode="decimal" step="any" id="G" placeholder="0.00"></div>
+        <div class="input-group"><label for="B">B =</label><input type="number" inputmode="decimal" step="any" id="B" placeholder="0.00"></div>
+        <div class="input-group"><label for="alpha">α =</label><input type="number" inputmode="decimal" step="any" id="alpha" placeholder="0.00"></div>
+        <div class="input-group"><label for="beta">β =</label><input type="number" inputmode="decimal" step="any" id="beta" placeholder="0.00"></div>
+        <div class="input-group"><label for="K">K =</label><input type="number" inputmode="decimal" step="any" id="K" placeholder="0.00"></div>
       </div>
-    `).join('');
+      <p class="helper">系数请输入小数（例如 95% 输入 0.95）；空白参数按 0 计算。</p>
+      <button class="btn-calc" type="submit">开始计算</button><div class="error" id="error-c" role="alert"></div>
+    </form>
+    <div class="result-box" id="result-c" aria-live="polite"></div>
+  </section>
+  <section class="panel" id="panel-limit" role="tabpanel" aria-labelledby="tab-limit" hidden>
+    <form class="card" id="form-limit" novalidate>
+      <h2 class="section-heading">最高 / 最低限价</h2>
+      <div class="formula"><div>最低限价 = (A − G) × 90% + G</div><div>最高限价 = (A − G) × 98% + G</div></div>
+      <div class="grid">
+        <div class="input-group"><label for="limitA">A</label><input type="number" inputmode="decimal" step="any" id="limitA" placeholder="请输入 A"></div>
+        <div class="input-group"><label for="limitG">G</label><input type="number" inputmode="decimal" step="any" id="limitG" placeholder="请输入 G"></div>
+      </div>
+      <p class="helper">金额使用相同单位；结果保留两位小数。</p>
+      <button class="btn-calc" type="submit">计算限价</button><div class="error" id="error-limit" role="alert"></div>
+    </form>
+    <div class="result-box" id="result-limit" aria-live="polite"></div>
+  </section>
+  <section class="panel" id="panel-score" role="tabpanel" aria-labelledby="tab-score" hidden>
+    <form class="card" id="form-score" novalidate>
+      <h2 class="section-heading">投标报价得分</h2>
+      <div class="formula">基准 80 分 · 高 0.1% 扣 3 分 · 低 0.1% 扣 1 分</div>
+      <div class="grid">
+        <div class="input-group full"><label for="evaluation">评标价（基准价）</label><input type="number" inputmode="decimal" step="any" id="evaluation" placeholder="请输入评标价"></div>
+        <div class="input-group full"><label for="bid">开标时公布的投标报价</label><input type="number" inputmode="decimal" step="any" id="bid" placeholder="请输入投标报价"></div>
+        <div class="input-group full"><label for="review">评标委员会复核报价（选填）</label><input type="number" inputmode="decimal" step="any" id="review" placeholder="没有复核差异可留空"></div>
+      </div>
+      <p class="helper">金额必须使用同一单位。未填写复核报价时，仅计算原报价得分。</p>
+      <button class="btn-calc" type="submit">计算报价得分</button><div class="error" id="error-score" role="alert"></div>
+    </form>
+    <div class="result-box" id="result-score" aria-live="polite"></div>
+    <div class="card"><details><summary>查看得分规则及计算口径</summary>
+      <p>报价偏差率 = (报价 ÷ 评标价 − 1) × 100%。等于评标价时得 80 分；高于评标价，按每高 0.1% 扣 3 分；低于评标价，按每低 0.1% 扣 1 分。采用直线内插，最低 0 分。</p>
+      <p>复核误差率 = |复核报价 − 原投标报价| ÷ 原投标报价 × 100%。每误差 1% 扣 3 分，采用直线内插。</p>
+      <p>本工具的复核计算口径：分别计算原报价基础得分和复核报价基础得分，取较低值，再独立扣除复核误差扣分，最终不低于 0 分。各得分和误差扣分均四舍五入至两位小数；偏差率显示不参与中间舍入。具体项目以招标文件及评标委员会认定为准。</p>
+    </details></div>
+  </section>
+  <section class="card">
+    <div class="history-header"><h2 id="historyHeading">历史记录</h2><button class="btn-clear" id="clearBtn" type="button">清空当前记录</button></div>
+    <div class="history-list" id="historyList"></div>
+    <p class="helper" id="storageNotice" hidden>当前浏览器无法保存历史记录，关闭此页后记录可能丢失。</p>
+  </section>
+  <footer>PARAMETER CALCULATOR / 2.0 · 本地计算</footer>
+</main>
+<script>
+"use strict";
+// 以精确十进制分数运算，避免二进制浮点在四舍五入边界产生误差。
+const R = (n,d=1n) => { if(d===0n) throw Error('分母不能为零'); return d<0n?{n:-n,d:-d}:{n,d}; };
+const add=(a,b)=>R(a.n*b.d+b.n*a.d,a.d*b.d);
+const sub=(a,b)=>R(a.n*b.d-b.n*a.d,a.d*b.d);
+const mul=(a,b)=>R(a.n*b.n,a.d*b.d);
+const div=(a,b)=>R(a.n*b.d,a.d*b.n);
+const abs=a=>R(a.n<0n?-a.n:a.n,a.d);
+const cmp=(a,b)=>{const x=a.n*b.d-b.n*a.d;return x>0n?1:x<0n?-1:0;};
+const max0=a=>a.n<0n?R(0n):a;
+function decimal(s){
+  const m=String(s).trim().match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:[eE]([+-]?\d+))?$/);
+  if(!m) throw Error('请输入有效数字');
+  const whole=m[2]||'0', fraction=m[3]??m[4]??'', exponent=Number(m[5]||0);
+  if(!Number.isInteger(exponent)||Math.abs(exponent)>100||whole.length+fraction.length>100) throw Error('输入数字超出支持范围');
+  let n=BigInt(whole+fraction)*(m[1]==='-'?-1n:1n); const places=fraction.length-exponent;
+  return places<0?R(n*10n**BigInt(-places)):R(n,10n**BigInt(places));
+}
+function roundScaled(a,places=2){
+  const scale=10n**BigInt(places), n=a.n*scale, positive=n<0n?-n:n;
+  const rounded=(positive*2n+a.d)/(2n*a.d);
+  return n<0n?-rounded:rounded;
+}
+function fixedScaled(n,places=2){
+  const s=(n<0n?-n:n).toString().padStart(places+1,'0');
+  return (n<0n?'-':'')+(places?s.slice(0,-places)+'.'+s.slice(-places):s);
+}
+const fmt=(a,places=2)=>fixedScaled(roundScaled(a,places),places);
+function calcC(v){return add(mul(sub(add(mul(v.A,v.alpha),mul(v.B,v.beta)),v.G),v.K),v.G);}
+function calcLimits(a,g){
+  if(g.n<0n||cmp(a,g)<0)throw Error('请确认 A ≥ G ≥ 0');
+  const base=sub(a,g);
+  return {low:add(mul(base,R(90n,100n)),g),high:add(mul(base,R(98n,100n)),g)};
+}
+function quoteScore(evalPrice,quote){
+  if(evalPrice.n<=0n||quote.n<=0n)throw Error('评标价和报价必须大于 0');
+  const delta=sub(div(quote,evalPrice),R(1n));
+  const deduction=mul(abs(delta),R(delta.n>0n?3000n:1000n));
+  const raw=max0(sub(R(80n),deduction));
+  return {delta,deduction,score:roundScaled(raw)};
+}
+function calcScore(evalPrice,bid,review=null){
+  const original=quoteScore(evalPrice,bid);
+  if(review===null)return {original,final:original.score};
+  const checked=quoteScore(evalPrice,review);
+  const errorRate=div(abs(sub(review,bid)),bid);
+  const errorPenalty=roundScaled(mul(errorRate,R(300n)));
+  const base=original.score<checked.score?original.score:checked.score;
+  const total=base-errorPenalty;
+  return {original,checked,errorRate,errorPenalty,base,final:total<0n?0n:total};
+}
+const $=id=>document.getElementById(id);
+const modes=['c','limit','score'], labels={c:'C 值计算',limit:'限价计算',score:'报价得分'};
+let activeMode='c';
+const STORAGE_KEY='parameter_calculator_pro_v3';
+let histories={c:[],limit:[],score:[]};
+function loadHistory(){
+  try {
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(raw){const data=JSON.parse(raw);for(const m of modes)if(Array.isArray(data?.[m]))histories[m]=data[m].filter(x=>x&&typeof x.value==='string').slice(0,20);}
+    else {
+      // 兼容独立版和网站旧版的 C 值记录，原记录只读。
+      for (const key of ['calc_history_pro_v2', 'calc_history_pro']) {
+        const saved = localStorage.getItem(key);
+        if (!saved) continue;
+        let old;
+        try { old = JSON.parse(saved); } catch { continue; }
+        if (!Array.isArray(old)) continue;
+        histories.c = old
+          .filter(item => item && ['string', 'number'].includes(typeof item.C))
+          .slice(0, 20)
+          .map(item => ({time: String(item.time || ''), value: 'C = ' + item.C, copy: String(item.C), summary: ''}));
+        if (histories.c.length) break;
+      }
+    }
+  }catch{$('storageNotice').hidden=false;}
+}
+function saveHistory() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(histories));
+    return true;
+  } catch {
+    $('storageNotice').hidden = false;
+    return false;
   }
-
-  // 核心计算事件
-  document.getElementById('calcBtn').addEventListener('click', () => {
-    const v = {};
-    for (let id of ids) {
-      const raw = document.getElementById(id).value.trim();
-      v[id] = raw === '' ? 0 : Number(raw); // 防呆：空值当0处理
+}
+function el(tag,cls,value){const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n;}
+function buttonCopy(value,label='复制结果'){
+  const button=el('button','btn-copy',label);button.type='button';
+  button.addEventListener('click',async()=>{
+    let ok=false;
+    if(navigator.clipboard&&window.isSecureContext){try{await navigator.clipboard.writeText(value);ok=true;}catch{}}
+    if(!ok){
+      const t=el('textarea');t.value=value;t.style.position='fixed';t.style.opacity='0';document.body.append(t);
+      t.select();try{ok=document.execCommand('copy');}catch{}finally{t.remove();}
     }
-
-    // 公式计算
-    const C = (v.A * v.alpha + v.B * v.beta - v.G) * v.K + v.G;
-    const resultStr = fmt(C);
-
-    // 结果上屏
-    const resultBox = document.getElementById('resultBox');
-    document.getElementById('resultValue').textContent = resultStr;
-    
-    // 重置动画让它每次点击都有反馈
-    resultBox.classList.remove('show');
-    void resultBox.offsetWidth; // 触发重绘
-    resultBox.classList.add('show');
-
-    // 写入历史
-    const now = new Date();
-    const time = now.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const history = getHistory();
-    history.unshift({ time, C: resultStr });
-    
-    if (history.length > 20) history.pop(); // 限制20条
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(history)); } catch { /* 存储不可用时仍显示本次计算结果 */ }
-    
+    button.textContent=ok?'已复制':'复制失败，请手动复制';button.classList.toggle('copied',ok);
+    setTimeout(()=>{button.textContent=label;button.classList.remove('copied');},1500);
+  });return button;
+}
+function renderHistory(){
+  $('historyHeading').textContent=labels[activeMode]+' · 历史记录';
+  const root=$('historyList');root.replaceChildren();
+  if(!histories[activeMode].length){root.append(el('div','empty-tip','暂无计算记录'));return;}
+  for(const item of histories[activeMode]){
+    const row=el('div','history-item'), info=el('div');
+    info.append(el('div','val',item.value),el('div','time',String(item.time||'')+(item.summary?' · '+item.summary:'')));
+    row.append(info,buttonCopy(item.copy||item.value,'复制'));root.append(row);
+  }
+}
+function record(mode,value,copy,summary){
+  histories[mode].unshift({time:new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}),value,copy,summary});
+  histories[mode]=histories[mode].slice(0,20);saveHistory();renderHistory();
+}
+function read(id,label,emptyZero=false,optional=false){
+  const input=$(id), s=input.value.trim();
+  if(input.validity.badInput)throw Error(label+'：请输入有效数字');
+  if(!s){if(optional)return null;if(emptyZero)return R(0n);throw Error('请输入'+label);}
+  try{return decimal(s);}catch(e){throw Error(label+'：'+e.message);}
+}
+function show(mode){const root=$('result-'+mode);root.replaceChildren();root.classList.remove('show');return root;}
+function reveal(root) {
+  root.append(el('p', 'reference-note', '计算结果仅供参考，最终以招标文件及评标委员会认定为准。'));
+  void root.offsetWidth;
+  root.classList.add('show');
+}
+function mainResult(root,title,value,copy=value){
+  const m=el('div','main-result');m.append(el('div','result-title',title),el('div','result-value',value),buttonCopy(copy));root.append(m);
+}
+function detailRow(root,label,value,penalty=false){const row=el('div','detail-row'+(penalty?' penalty':''));row.append(el('span','',label),el('span','',value));root.append(row);}
+function pct(a,signed=false){
+  const v=mul(a,R(100n));let s=fmt(v,6).replace(/0+$/,'').replace(/\.$/,'');
+  if(s==='-0')s='0';return (signed&&v.n>0n&&s!=='0'?'+':'')+s+'%';
+}
+function renderC(){
+  const keys=['A','G','B','alpha','beta','K'], v={};
+  for(const key of keys)v[key]=read(key,key,true);
+  const result=fmt(calcC(v)), root=show('c');mainResult(root,'计算结果 C',result);reveal(root);
+  record('c','C = '+result,result,keys.map(k=>({alpha:'α',beta:'β'}[k]||k)+'='+($(k).value||'0')).join(' · '));
+}
+function renderLimits(){
+  const a=read('limitA','A'),g=read('limitG','G'),result=calcLimits(a,g),low=fmt(result.low),high=fmt(result.high),root=show('limit');
+  const pair=el('div','limit-pair');
+  for(const [name,value] of [['最低限价',low],['最高限价',high]]){
+    const cell=el('div','limit-cell');cell.append(el('div','result-title',name),el('div','result-value',value),buttonCopy(value,'复制'));pair.append(cell);
+  }
+  root.append(pair);reveal(root);
+  record('limit','最低 '+low+'\n最高 '+high,'最低限价：'+low+'\n最高限价：'+high,'A='+$('limitA').value+' · G='+$('limitG').value);
+}
+function renderScore(){
+  const evaluation=read('evaluation','评标价'),bid=read('bid','投标报价'),review=read('review','复核报价',false,true);
+  const r=calcScore(evaluation,bid,review),final=fixedScaled(r.final),root=show('score');
+  mainResult(root,'最终报价得分',final+' 分',final);
+  const detail=el('div','detail');
+  detailRow(detail,'原报价偏差率',pct(r.original.delta,true));
+  detailRow(detail,'原报价基础得分',fixedScaled(r.original.score)+' 分');
+  if(r.checked){
+    detailRow(detail,'复核报价偏差率',pct(r.checked.delta,true));
+    detailRow(detail,'复核报价基础得分',fixedScaled(r.checked.score)+' 分');
+    detailRow(detail,'两者较低基础得分',fixedScaled(r.base)+' 分');
+    detailRow(detail,'复核误差率',pct(r.errorRate));
+    detailRow(detail,'复核误差扣分','−'+fixedScaled(r.errorPenalty)+' 分',true);
+    detailRow(detail,'最终得分',final+' 分');
+  }
+  root.append(detail);reveal(root);
+  record('score','报价得分 '+final+' 分',final,'评标价='+$('evaluation').value+' · 报价='+$('bid').value+(review!==null?' · 复核='+$('review').value:''));
+}
+const actions={c:renderC,limit:renderLimits,score:renderScore};
+for(const m of modes){
+  $('form-'+m).addEventListener('submit',e=>{
+    e.preventDefault();$('error-'+m).textContent='';
+    try{actions[m]();}catch(err){$('result-'+m).classList.remove('show');$('error-'+m).textContent=err.message;}
+  });
+  $('form-'+m).addEventListener('input',()=>{$('result-'+m).classList.remove('show');$('error-'+m).textContent='';});
+}
+function switchMode(mode,focus=false){
+  activeMode=mode;for(const m of modes){
+    const selected=m===mode;
+    $('tab-'+m).setAttribute('aria-selected',String(selected));$('tab-'+m).tabIndex=selected?0:-1;$('panel-'+m).hidden=!selected;
+  }
+  if(focus)$('tab-'+mode).focus();renderHistory();
+}
+for(const m of modes){
+  $('tab-'+m).addEventListener('click',()=>switchMode(m));
+  $('tab-'+m).addEventListener('keydown',e=>{
+    if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){
+      e.preventDefault();const i=modes.indexOf(m);
+      switchMode(modes[e.key==='Home'?0:e.key==='End'?2:(i+(e.key==='ArrowLeft'?2:1))%3],true);
+    }
+  });
+}
+$('clearBtn').addEventListener('click',()=>{
+  if(histories[activeMode].length&&confirm('确定清空'+labels[activeMode]+'的历史记录吗？')){
+    const previous = histories[activeMode];
+    histories[activeMode] = [];
+    if (!saveHistory()) histories[activeMode] = previous;
     renderHistory();
-  });
-
-  // 清空记录
-  document.getElementById('clearBtn').addEventListener('click', () => {
-    if (confirm('确定要清空所有历史记录吗？')) {
-      try { localStorage.removeItem(STORAGE_KEY); } catch { /* 存储不可用时继续清空当前显示 */ }
-      renderHistory();
-      document.getElementById('resultBox').classList.remove('show');
-    }
-  });
-
-  // 初始化
-  renderHistory();
+  }
+});
+loadHistory();renderHistory();
 </script>
 </body>
 </html>

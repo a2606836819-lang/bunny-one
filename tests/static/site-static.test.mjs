@@ -248,29 +248,32 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
 });
 
 test('KeyGuard official download metadata and archive integrity are accurate', () => {
-  assert.equal(keyguardRelease.version, 'v1.0.3');
-  assert.equal(keyguardRelease.fileSizeBytes, 17_237_297);
-  assert.equal(keyguardRelease.sha256, '9516D0B07A0F7BD5B0585BD885E08F966CDE45E3DFC96F993078E3F5CC8DF13A');
-  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.3_windows_x64\.zip$/);
+  assert.equal(keyguardRelease.version, 'v1.0.4');
+  assert.equal(keyguardRelease.fileSizeBytes, 17_297_458);
+  assert.equal(keyguardRelease.sha256, 'E0938EF8415DC2E421AD1116E5C3002533286295AD1A1F006457E32788D7FA91');
+  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.4_windows_x64\.zip$/);
 
   const publicFile = path.join(root, 'public', keyguardRelease.downloadPath.slice(1));
   const builtFile = path.join(dist, keyguardRelease.downloadPath.slice(1));
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
 
-  assert.match(productHtml, /v1\.0\.3 正式版/);
+  assert.match(productHtml, /v1\.0\.4 正式版/);
   assert.match(productHtml, /Microsoft 官方最新版 Visual C\+\+ Redistributable（x64，v14）/);
   assert.match(productHtml, /免费下载/);
   assert.match(productHtml, /旧版本如何升级/);
+  assert.match(productHtml, /KeyGuard v1\.0\.4 更新日志/);
+  assert.match(productHtml, /忽略此版本/);
+  assert.match(productHtml, /二维码加载超过 5 秒/);
   assert.match(productHtml, /KeyGuard v1\.0\.3 更新日志/);
   assert.match(productHtml, /恢复已付款订单/);
   assert.match(productHtml, /KeyGuard v1\.0\.2 更新日志/);
   for (const html of [productHtml, fs.readFileSync(path.join(dist, 'index.html'), 'utf8')]) {
     assert.ok(html.includes(keyguardRelease.downloadPath));
-    assert.doesNotMatch(html, /KeyGuard_1\.0\.[012]_windows|内部测试候选包|软件下载暂未开放/);
+    assert.doesNotMatch(html, /KeyGuard_1\.0\.[0123]_windows|内部测试候选包|软件下载暂未开放/);
   }
   assert.match(productHtml, /Windows 10 \/ 11，64 位/);
   assert.match(productHtml, /首次运行提供 3 天免费试用/);
-  assert.match(productHtml, /17,237,297 字节（16\.44 MiB）/);
+  assert.match(productHtml, /17,297,458 字节（16\.50 MiB）/);
   assert.match(productHtml, new RegExp(keyguardRelease.sha256));
 
   if (process.env.KEYGUARD_RELEASE_ARCHIVE) {

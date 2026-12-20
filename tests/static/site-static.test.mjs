@@ -249,8 +249,8 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
 
 test('KeyGuard official download metadata and archive integrity are accurate', () => {
   assert.equal(keyguardRelease.version, 'v1.0.5');
-  assert.equal(keyguardRelease.fileSizeBytes, 17_281_812);
-  assert.equal(keyguardRelease.sha256, '0FF879237F6437F45BFB287259EE70B8414B56FCA0700D748DA1BFCD2945A32A');
+  assert.equal(keyguardRelease.fileSizeBytes, 17_281_857);
+  assert.equal(keyguardRelease.sha256, '153C91EF363EEB48D3C08DBA911E19809010ECA39B7EE0285EDFF13B6850B6A3');
   assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.5_windows_x64\.zip$/);
 
   const publicFile = path.join(root, 'public', keyguardRelease.downloadPath.slice(1));
@@ -263,6 +263,7 @@ test('KeyGuard official download metadata and archive integrity are accurate', (
   assert.match(productHtml, /旧版本如何升级/);
   assert.match(productHtml, /KeyGuard v1\.0\.5 更新日志/);
   assert.match(productHtml, /不再自动打开激活窗口/);
+  assert.match(productHtml, /使用说明\.txt/);
   assert.match(productHtml, /KeyGuard_1\.0\.5\.exe/);
   assert.match(productHtml, /确认主页显示 v1\.0\.5/);
   assert.match(productHtml, /KeyGuard v1\.0\.4 更新日志/);
@@ -277,7 +278,7 @@ test('KeyGuard official download metadata and archive integrity are accurate', (
   }
   assert.match(productHtml, /Windows 10 \/ 11，64 位/);
   assert.match(productHtml, /首次运行提供 3 天免费试用/);
-  assert.match(productHtml, /17,281,812 字节（16\.48 MiB）/);
+  assert.match(productHtml, /17,281,857 字节（16\.48 MiB）/);
   assert.match(productHtml, new RegExp(keyguardRelease.sha256));
 
   if (process.env.KEYGUARD_RELEASE_ARCHIVE) {

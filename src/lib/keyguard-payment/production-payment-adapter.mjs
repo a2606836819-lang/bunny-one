@@ -1,4 +1,4 @@
-export const PRODUCTION_API_BASE = 'https://keyguard-pay-v1.a2606836819.workers.dev';
+export const PRODUCTION_API_BASE = 'https://bunny-10e3q3nv.maozi.io/kg-pay-v1';
 const REQUEST_TIMEOUT_MS = 15000;
 const STATUS_TIMEOUT_MS = 22000;
 const ORDER_ID = /^KGPROD[0-9a-f]{24}$/;
@@ -75,11 +75,12 @@ export function createProductionPaymentAdapter({ fetchFn = globalThis.fetch, api
   if (typeof fetchFn !== 'function') throw new TypeError('fetchFn must be a function');
   const base = new URL(apiBase);
   if (base.protocol !== 'https:') throw new TypeError('API must use HTTPS');
+  const endpoint = base.origin + base.pathname.replace(/\/$/, '');
   const request = async (path, payload, fallbackCode, signal, timeoutMs = REQUEST_TIMEOUT_MS) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const response = await fetchFn(`${base.origin}${path}`, { method: 'POST',
+      const response = await fetchFn(`${endpoint}${path}`, { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store',
         credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
         signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal });
@@ -93,7 +94,7 @@ export function createProductionPaymentAdapter({ fetchFn = globalThis.fetch, api
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       try {
-        const response = await fetchFn(`${base.origin}/api/health`, { method: 'GET', cache: 'no-store',
+        const response = await fetchFn(`${endpoint}/api/health`, { method: 'GET', cache: 'no-store',
           credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal });
         const body = await readJson(response);
         if (!response.ok || body?.environment !== 'production'

@@ -214,7 +214,7 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
   assert.match(modalSource, /id="kg-payment-production-confirm"/);
   assert.match(modalSource, /productionCreate\?\.addEventListener\('click',[\s\S]*?void createProductionOrder\(\)/, 'purchase button should create directly without checking old history');
   const productionAdapterSource = read('src/lib/keyguard-payment/production-payment-adapter.mjs');
-  assert.match(productionAdapterSource, /keyguard-pay-v1\.a2606836819\.workers\.dev/);
+  assert.match(productionAdapterSource, /bunny-10e3q3nv\.maozi\.io\/kg-pay-v1/);
   assert.match(productionAdapterSource, /\(!qrCode && !payUrl\)/, 'valid gateway responses may provide the desktop QR or mobile pay URL independently');
   assert.match(modalSource, /KeyGuard 支付联调 · ¥0\.01 测试交易/);
   assert.match(modalSource, /isAllowedTestOrigin/);
@@ -248,24 +248,24 @@ test('KeyGuard checkout uses the production Worker and keeps legacy low-price te
 });
 
 test('KeyGuard official download metadata and archive integrity are accurate', () => {
-  assert.equal(keyguardRelease.version, 'v1.0.5');
-  assert.equal(keyguardRelease.fileSizeBytes, 17_281_857);
-  assert.equal(keyguardRelease.sha256, '153C91EF363EEB48D3C08DBA911E19809010ECA39B7EE0285EDFF13B6850B6A3');
-  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.5_windows_x64\.zip$/);
+  assert.equal(keyguardRelease.version, 'v1.0.6');
+  assert.equal(keyguardRelease.fileSizeBytes, 17_300_319);
+  assert.equal(keyguardRelease.sha256, '644AD4BD4108EF9FB85ABB6C555AD70717C8B825182C11513961A3A396A560F4');
+  assert.match(keyguardRelease.downloadPath, /^\/downloads\/keyguard\/KeyGuard_1\.0\.6_windows_x64\.zip$/);
 
   const publicFile = path.join(root, 'public', keyguardRelease.downloadPath.slice(1));
   const builtFile = path.join(dist, keyguardRelease.downloadPath.slice(1));
   const productHtml = fs.readFileSync(path.join(dist, 'keyguard', 'product', 'index.html'), 'utf8');
 
-  assert.match(productHtml, /v1\.0\.5 正式版/);
+  assert.match(productHtml, /v1\.0\.6 正式版/);
   assert.match(productHtml, /Microsoft 官方最新版 Visual C\+\+ Redistributable（x64，v14）/);
   assert.match(productHtml, /免费下载/);
   assert.match(productHtml, /旧版本如何升级/);
-  assert.match(productHtml, /KeyGuard v1\.0\.5 更新日志/);
+  assert.match(productHtml, /KeyGuard v1\.0\.6 更新日志/);
   assert.match(productHtml, /不再自动打开激活窗口/);
   assert.match(productHtml, /使用说明\.txt/);
-  assert.match(productHtml, /KeyGuard_1\.0\.5\.exe/);
-  assert.match(productHtml, /确认主页显示 v1\.0\.5/);
+  assert.match(productHtml, /KeyGuard_1\.0\.6\.exe/);
+  assert.match(productHtml, /确认主页显示 v1\.0\.6/);
   assert.match(productHtml, /KeyGuard v1\.0\.4 更新日志/);
   assert.match(productHtml, /忽略此版本/);
   assert.match(productHtml, /二维码加载超过 5 秒/);
@@ -274,11 +274,14 @@ test('KeyGuard official download metadata and archive integrity are accurate', (
   assert.match(productHtml, /KeyGuard v1\.0\.2 更新日志/);
   for (const html of [productHtml, fs.readFileSync(path.join(dist, 'index.html'), 'utf8')]) {
     assert.ok(html.includes(keyguardRelease.downloadPath));
-    assert.doesNotMatch(html, /KeyGuard_1\.0\.[01234]_windows|内部测试候选包|软件下载暂未开放/);
+    assert.equal(html.split('href="' + keyguardRelease.downloadPath + '"').length - 1, 2);
+    assert.ok(html.includes('href="https://bunny-one-by-one.vercel.app' + keyguardRelease.downloadPath + '"'));
+    assert.ok(html.includes('KeyGuard v1.0.5 更新日志'));
+    assert.doesNotMatch(html, /KeyGuard_1\.0\.[012345]_windows|内部测试候选包|软件下载暂未开放/);
   }
   assert.match(productHtml, /Windows 10 \/ 11，64 位/);
   assert.match(productHtml, /首次运行提供 3 天免费试用/);
-  assert.match(productHtml, /17,281,857 字节（16\.48 MiB）/);
+  assert.match(productHtml, /17,300,319 字节（16\.50 MiB）/);
   assert.match(productHtml, new RegExp(keyguardRelease.sha256));
 
   if (process.env.KEYGUARD_RELEASE_ARCHIVE) {
